@@ -3,6 +3,19 @@ on public.message_attachments;
 drop policy if exists "Authorized conversation users can attach files to their messages"
 on public.message_attachments;
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'attachments',
+  'attachments',
+  false,
+  10485760,
+  array['application/pdf', 'image/jpeg', 'image/png']
+)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
 create policy "Authorized conversation users can attach files to their messages"
 on public.message_attachments for insert
 to authenticated
@@ -32,8 +45,6 @@ with check (
   bucket_id = 'attachments'
   and array_length(string_to_array(name, '/'), 1) = 3
   and split_part(name, '/', 3) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}-.+$'
-  and (metadata ->> 'size')::bigint between 1 and 10485760
-  and metadata ->> 'mimetype' in ('application/pdf', 'image/jpeg', 'image/png')
   and public.can_access_conversation_path(
     split_part(name, '/', 1),
     split_part(name, '/', 2)
