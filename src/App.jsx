@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { ArrowRight, ChevronDown, CircleCheck, Globe2, Menu, Package, Search, X } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowRight, Check, ChevronDown, CircleCheck, Globe2, Menu, Package, Search, X } from 'lucide-react'
 import { useAuth } from './hooks/useAuth'
 import { dashboardPath, getPortalRoute } from './utils/portalRoutes'
 import './index.css'
@@ -44,6 +44,93 @@ const newsArticles = [
 const revealTargets = '.home-intro > *, .center-heading, .pillar-grid article, .home-products > *, .module-item, .public-product-card, .public-cta, .news-section-heading, .news-filters, .news-card, .news-preview .section-heading, .article-cover, .article-body > *'
 const seenForReveal = new WeakSet()
 let revealObserver = null
+const publicLanguages = [
+  { code: 'EN', label: 'English' },
+  { code: 'ID', label: 'Bahasa Indonesia' },
+  { code: 'CN', label: '中文' },
+]
+
+function readSavedLanguage() {
+  try {
+    const saved = window.localStorage.getItem('public-site-language')
+    return publicLanguages.some(language => language.code === saved) ? saved : 'EN'
+  } catch (error) {
+    console.error('Could not read the saved public-site language:', error)
+    return 'EN'
+  }
+}
+
+function LanguageSwitcher({ language, onChange }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  const triggerRef = useRef(null)
+  const menuRef = useRef(null)
+  const currentLanguage = publicLanguages.find(item => item.code === language) || publicLanguages[0]
+
+  useEffect(() => {
+    if (!open) return undefined
+    const closeOnOutsideClick = event => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    const closeOnEscape = event => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    menuRef.current?.querySelector(`[data-language="${language}"]`)?.focus()
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [language, open])
+
+  const handleMenuKeyDown = event => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const options = [...menuRef.current.querySelectorAll('[role="menuitemradio"]')]
+    const activeIndex = options.indexOf(document.activeElement)
+    const nextIndex = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? options.length - 1
+        : (activeIndex + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length
+    options[nextIndex]?.focus()
+  }
+
+  const chooseLanguage = code => {
+    onChange(code)
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  return <div className={`language-switcher ${open ? 'open' : ''}`} ref={rootRef}>
+    <button
+      ref={triggerRef}
+      className="language"
+      type="button"
+      aria-label={`Language: ${currentLanguage.label}`}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      onClick={() => setOpen(value => !value)}
+    >
+      <Globe2 size={16} aria-hidden="true" /><span>{language}</span><ChevronDown size={14} aria-hidden="true" />
+    </button>
+    {open && <div className="language-dropdown" role="menu" aria-label="Choose language" ref={menuRef} onKeyDown={handleMenuKeyDown}>
+      {publicLanguages.map(item => <button
+        key={item.code}
+        type="button"
+        role="menuitemradio"
+        aria-checked={language === item.code}
+        data-language={item.code}
+        onClick={() => chooseLanguage(item.code)}
+      >
+        <span>{item.label}</span>{language === item.code && <Check size={16} aria-hidden="true" />}
+      </button>)}
+    </div>}
+  </div>
+}
 
 function Logo({ inverse = false }) {
   return <div className={`brand ${inverse ? 'brand-inverse' : ''}`} aria-label="esikatERP by DSI"><div className="brand-mark"><span /></div><div><strong>esikat<span>ERP</span></strong><small>by DSI</small></div></div>
@@ -105,10 +192,11 @@ function useNavScroll() {
 
 function PublicWebsite({ path, navigate, openRequest }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [language, setLanguage] = useState('EN')
+  const [language, setLanguage] = useState(readSavedLanguage)
   const [expandedModule, setExpandedModule] = useState('')
   const [activeCategory, setActiveCategory] = useState('ALL')
   const [search, setSearch] = useState('')
+  const headerRef = useRef(null)
   const scrolled = useNavScroll()
   const page = path === '/product' ? 'product' : path === '/news' ? 'news' : path.startsWith('/news/') ? 'article' : 'home'
   const article = newsArticles.find(item => path.endsWith(item.slug))
@@ -122,23 +210,61 @@ function PublicWebsite({ path, navigate, openRequest }) {
     setMenuOpen(false)
     navigate(destination)
   }
+  const changeLanguage = code => {
+    setLanguage(code)
+    try {
+      window.localStorage.setItem('public-site-language', code)
+    } catch (error) {
+      console.error('Could not save the public-site language:', error)
+    }
+  }
+  const requestDemo = () => {
+    setMenuOpen(false)
+    openRequest()
+  }
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const closeOnOutsideClick = event => {
+      if (!headerRef.current?.contains(event.target)) setMenuOpen(false)
+    }
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.documentElement.style.overflow = ''
+      document.body.style.overflow = ''
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [menuOpen])
+
   const articles = newsArticles.filter(item => (activeCategory === 'ALL' || item.category === activeCategory) && `${item.title} ${item.excerpt}`.toLowerCase().includes(search.toLowerCase()))
   useScrollReveal(`${page}|${activeCategory}|${search}`)
 
   return (
     <div className="public-page marketing-site">
-      <header className={`public-nav marketing-nav ${page === 'home' ? 'home-nav' : ''} ${scrolled ? 'is-scrolled' : ''}`}>
+      <header ref={headerRef} className={`public-nav marketing-nav ${page === 'home' ? 'home-nav' : ''} ${scrolled ? 'is-scrolled' : ''}`}>
         <a href="/" className="brand-link" onClick={event => go(event, '/')}><Logo /></a>
-        <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Open navigation">{menuOpen ? <X /> : <Menu />}</button>
-        <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
+        <button className="menu-button" type="button" onClick={() => setMenuOpen(value => !value)} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="public-navigation">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
+        <nav id="public-navigation" aria-label="Main navigation" className={menuOpen ? 'nav-links open' : 'nav-links'}>
           <a className={page === 'home' ? 'selected' : ''} href="/" onClick={event => go(event, '/')}>Home</a>
           <a className={page === 'product' ? 'selected' : ''} href="/product" onClick={event => go(event, '/product')}>Products</a>
           <a className={page === 'news' || page === 'article' ? 'selected' : ''} href="/news" onClick={event => go(event, '/news')}>News</a>
+          <div className="mobile-nav-actions">
+            <button className="text-button" type="button" onClick={() => { setMenuOpen(false); navigate('/login') }}>Sign in <ArrowRight size={14} /></button>
+            <button className="primary-button" type="button" onClick={requestDemo}>Request a demo <ArrowRight size={15} /></button>
+            <LanguageSwitcher language={language} onChange={changeLanguage} />
+          </div>
         </nav>
         <div className="nav-actions">
-          <button className="text-button" onClick={() => navigate('/login')}>Sign in <ArrowRight size={13} /></button>
-          <button className="primary-button" onClick={openRequest}>Request a demo <ArrowRight size={15} /></button>
-          <label className="language"><Globe2 size={16} /><select aria-label="Language" value={language} onChange={event => setLanguage(event.target.value)}><option>EN</option><option>ID</option><option>CN</option></select><ChevronDown size={13} /></label>
+          <button className="text-button" type="button" onClick={() => navigate('/login')}>Sign in <ArrowRight size={13} /></button>
+          <button className="primary-button" type="button" onClick={openRequest}>Request a demo <ArrowRight size={15} /></button>
+          <LanguageSwitcher language={language} onChange={changeLanguage} />
         </div>
       </header>
       <main>
