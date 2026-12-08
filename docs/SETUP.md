@@ -1,6 +1,6 @@
 # Supabase setup
 
-The app connects Supabase Auth, the core `companies`, `profiles`, and `audit_logs` schema, and customer consultations with private staff/customer messaging. Other business modules such as CRM leads, proposals, invoices, projects, and support tickets are not included yet.
+The app connects Supabase Auth, the core `companies`, `profiles`, and `audit_logs` schema, customer consultations/private messaging, and customer/admin business dashboards for companies, quotations, invoices, services, contracts, and projects. Support tickets and standalone leads remain outside the business-data migration.
 
 ## 1. Create a Supabase project
 
@@ -83,7 +83,7 @@ The provisioning script uses the service-role key locally and is never imported 
 4. Open sidebar pages and refresh. Each page has its own URL; the current portal page and selected consultation should remain selected.
 5. Use **Keluar** and verify that the portal returns to login.
 6. Use **Lupa kata sandi?**, check the account email, follow the recovery link, and set a new password.
-7. For isolation checks, sign in as each customer and verify the profile can read only its own company. The customer business-data tables will be added in later sessions.
+7. For isolation checks, sign in as each customer and verify the profile can read only its own company.
 8. Test an inactive profile by setting `profiles.is_active = false` in Supabase while signed out, then sign in. The app should end that session and deny portal access.
 
 ## 9. Apply the consultation and messaging migration
@@ -106,8 +106,21 @@ The fix migration is safe to re-run and does not modify either earlier migration
 3. Retest a PDF/JPG/PNG upload as an administrator, assigned staff member, and customer. Confirm a customer from another company is denied.
 4. Confirm notification links open the consultation and selected conversation, and that "Tandai semua dibaca" updates the unread badge.
 
+## 11. Apply business dashboard data
+
+The core-auth, consultation, and messaging migrations are already numbered 0001–0003. Do not edit or re-run those applied migrations for this feature.
+
+1. In Supabase SQL Editor, open a new query.
+2. Run the complete file `supabase/migrations/202612080004_business_data.sql`.
+3. Confirm the business tables, functions, triggers, and RLS policies were created. In particular, customer accounts must not have access to `project_tasks`.
+4. Open another SQL Editor query and run the complete file `supabase/seed_0004.sql`. It is safe to re-run and skips existing seed rows so it does not overwrite project progress or approval decisions.
+5. Confirm the seed created a project, five phases, services, contracts, quotations, approvals, and invoices for both `PT Nusantara Tekstil` and `PT Sinar Elektronik`.
+6. Follow [TEST_DASHBOARD.md](./TEST_DASHBOARD.md) using the provisioned admin, May Lin (Nusantara Tekstil), and Budi (Sinar Elektronik) accounts.
+
+**Exact SQL Editor order for this session:** run `202612080004_business_data.sql` first, then `seed_0004.sql`. Migration 0004 depends on the existing core-auth role helpers and company records; the seed depends on migration 0004.
+
 ## Current limitations
 
-- Live authentication, SQL execution, SMTP delivery, RLS behavior, account provisioning, consultation messaging, Realtime, Storage uploads, and refresh-session checks must be verified against the connected Supabase project.
-- Consultation and customer/admin messaging are backed by Supabase after applying the new migration. CRM, proposals, invoices, projects, tickets, and reporting still use temporary in-memory demo content and are not persistent.
+- Live authentication, SQL execution, SMTP delivery, RLS behavior, account provisioning, consultations/messaging, business-data policies, and refresh-session checks must be verified against the connected Supabase project.
+- Customer/admin business dashboards use Supabase after applying migration 0004 and its seed. Support tickets remain temporary in-memory examples; standalone leads and payment processing are not part of this migration.
 - The service-role script should only be run by an administrator on a trusted local machine with `.env` excluded from version control.
