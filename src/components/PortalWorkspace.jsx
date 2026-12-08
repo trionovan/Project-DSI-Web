@@ -6,22 +6,21 @@ import {
 } from 'lucide-react'
 import ConsultationCenter, { NotificationBell } from './ConsultationCenter'
 import BusinessDataDialog from './BusinessDataDialog'
+import PaymentProofDialog from './PaymentProofDialog'
+import SupportCenter from './SupportCenter'
 import { getPortalRoute, portalPagePath } from '../utils/portalRoutes'
 import {
   decideBusinessApproval,
   loadBusinessWorkspace,
 } from '../services/businessService'
+import {
+  createPaymentProofUrl,
+  reviewPayment,
+  submitPaymentProof,
+} from '../services/financeSupportService'
 
 const dashboardDate = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
 const currentDate = new Date().toISOString().slice(0, 10)
-
-const seedData = {
-  // Support tickets are outside the current business-data integration scope.
-  tickets: [
-    { id: 'TKT-0281', company: 'PT Nusantara Tekstil', subject: 'Sinkronisasi data stok gudang', category: 'Warehouse', priority: 'High', status: 'In Progress', description: 'Data stok belum tersinkron setelah penyesuaian.' },
-    { id: 'TKT-0280', company: 'PT Nusantara Tekstil', subject: 'Akses laporan bulanan', category: 'Reports', priority: 'Normal', status: 'Waiting for Customer', description: 'Mohon konfirmasi periode laporan yang dibutuhkan.' },
-  ],
-}
 
 const emptyBusinessData = {
   projects: [],
@@ -58,6 +57,8 @@ function statusLabel(status) {
     blocked: 'Terhambat',
     unpaid: 'Belum dibayar',
     pending_verification: 'Menunggu verifikasi',
+    submitted: 'Menunggu verifikasi',
+    verified: 'Terverifikasi',
     paid: 'Lunas',
     overdue: 'Terlambat',
     draft: 'Draft',
@@ -68,6 +69,10 @@ function statusLabel(status) {
     inactive: 'Tidak aktif',
     terminated: 'Dihentikan',
     approved: 'Disetujui',
+    open: 'Baru',
+    waiting_customer: 'Menunggu pelanggan',
+    resolved: 'Selesai',
+    closed: 'Ditutup',
   })[status] || status || '—'
 }
 
@@ -82,29 +87,6 @@ function getInitials(value) {
 
 function Logo({ inverse = false }) {
   return <div className={`brand ${inverse ? 'brand-inverse' : ''}`} aria-label="esikatERP by DSI"><div className="brand-mark"><span /></div><div><strong>esikat<span>ERP</span></strong><small>by DSI</small></div></div>
-}
-
-function Modal({ onClose, onSubmit, customerMode, defaultCompany }) {
-  const handleSubmit = event => {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    onSubmit(Object.fromEntries(form.entries()))
-  }
-
-  return (
-    <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
-      <section className="app-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <header><div><span>ESIKATERP · DSI</span><h2 id="modal-title">Buat tiket support</h2></div><button onClick={onClose} aria-label="Tutup"><X size={19} /></button></header>
-        <form onSubmit={handleSubmit}>
-          {!customerMode && <label>Perusahaan<input name="company" required defaultValue={defaultCompany} /></label>}
-          <label>Subjek<input name="subject" required placeholder="Ringkasan kendala" autoFocus /></label>
-          <div className="form-row"><label>Kategori<select name="category"><option>Warehouse</option><option>Reports</option><option>Production</option><option>Customs</option><option>Other</option></select></label><label>Prioritas<select name="priority"><option>Normal</option><option>High</option><option>Urgent</option></select></label></div>
-          <label>Deskripsi<textarea name="description" rows="4" required placeholder="Jelaskan masalah dan langkah yang sudah dicoba" /></label>
-          <footer><button type="button" className="secondary-button" onClick={onClose}>Batal</button><button type="submit" className="primary-button">Simpan</button></footer>
-        </form>
-      </section>
-    </div>
-  )
 }
 
 function TableEmpty({ children }) {
@@ -147,15 +129,15 @@ function InvoiceRows({ invoices }) {
   return <div className="invoice-list">{invoices.map(item => <article key={item.id}><div><span>{item.number}</span><strong>{formatCurrency(item.total)}</strong></div><div><small>{formatBusinessDate(item.due_date)}</small><em className={item.status === 'paid' ? 'green' : item.status === 'pending_verification' ? 'blue' : 'yellow'}>{statusLabel(item.status)}</em></div></article>)}</div>
 }
 
-function InvoiceTable({ invoices, customer = false }) {
+function InvoiceTable({ invoices, customer = false, canReviewPayments = false, reviewBusyId = '', onUploadProof, onReviewPayment, onDownloadProof }) {
   const [expandedInvoiceId, setExpandedInvoiceId] = useState('')
   if (!invoices.length) return <TableEmpty>Belum ada invoice</TableEmpty>
-  return <div className="responsive-table"><table><thead><tr><th>Nomor invoice</th>{!customer && <th>Perusahaan</th>}<th>Tanggal terbit</th><th>Jatuh tempo</th><th>Jumlah</th><th>Status</th><th>Detail</th></tr></thead><tbody>{invoices.map(item => <Fragment key={item.id}><tr><td><b>{item.number}</b></td>{!customer && <td>{item.company?.name || '—'}</td>}<td>{formatBusinessDate(item.issue_date)}</td><td>{formatBusinessDate(item.due_date)}</td><td>{formatCurrency(item.total)}</td><td><em className={`status-badge ${item.status === 'paid' ? 'paid' : item.status === 'pending_verification' ? 'review' : item.status === 'overdue' || item.status === 'cancelled' ? 'delayed' : 'in-progress'}`}>{statusLabel(item.status)}</em></td><td><button className="table-action" onClick={() => setExpandedInvoiceId(current => current === item.id ? '' : item.id)}>{expandedInvoiceId === item.id ? 'Tutup' : 'Rincian'}</button></td></tr>{expandedInvoiceId === item.id && <tr><td colSpan={customer ? 6 : 7}><div className="invoice-detail">{(item.items || []).length ? item.items.map(line => <div key={line.id}><span>{line.description} · {line.qty} × {formatCurrency(line.unit_price)}</span><strong>{formatCurrency(line.subtotal)}</strong></div>) : <span>Tidak ada rincian item.</span>}</div></td></tr>}</Fragment>)}</tbody></table></div>
-}
-
-function TicketTable({ tickets, onStatus, customer = false }) {
-  if (!tickets.length) return <TableEmpty>Belum ada tiket</TableEmpty>
-  return <div className="responsive-table"><table><thead><tr><th>ID</th><th>Subjek</th><th>Kategori</th><th>Prioritas</th><th>Status</th>{!customer && <th>Perusahaan</th>}</tr></thead><tbody>{tickets.map(ticket => <tr key={ticket.id}><td><b>{ticket.id}</b></td><td><strong>{ticket.subject}</strong><small className="cell-subtitle">{ticket.description}</small></td><td>{ticket.category}</td><td>{ticket.priority}</td><td>{customer ? <em className="status-badge in-progress">{ticket.status}</em> : <select className="inline-select" value={ticket.status} onChange={event => onStatus(ticket.id, event.target.value)}><option>Open</option><option>Assigned</option><option>In Progress</option><option>Waiting for Customer</option><option>Escalated</option><option>Resolved</option><option>Closed</option></select>}</td>{!customer && <td>{ticket.company}</td>}</tr>)}</tbody></table></div>
+  const hasActions = customer || canReviewPayments
+  return <div className="responsive-table"><table><thead><tr><th>Nomor invoice</th>{!customer && <th>Perusahaan</th>}<th>Tanggal terbit</th><th>Jatuh tempo</th><th>Jumlah</th><th>Status</th><th>Detail</th>{hasActions && <th>Tindakan</th>}</tr></thead><tbody>{invoices.map(item => {
+    const payments = item.payments || []
+    const pendingPayment = payments.find(payment => payment.status === 'submitted')
+    return <Fragment key={item.id}><tr><td><b>{item.number}</b></td>{!customer && <td>{item.company?.name || '—'}</td>}<td>{formatBusinessDate(item.issue_date)}</td><td>{formatBusinessDate(item.due_date)}</td><td>{formatCurrency(item.total)}</td><td><em className={`status-badge ${item.status === 'paid' ? 'paid' : item.status === 'pending_verification' ? 'review' : item.status === 'overdue' || item.status === 'cancelled' ? 'delayed' : 'in-progress'}`}>{statusLabel(item.status)}</em></td><td><button className="table-action" onClick={() => setExpandedInvoiceId(current => current === item.id ? '' : item.id)}>{expandedInvoiceId === item.id ? 'Tutup' : 'Rincian'}</button></td>{hasActions && <td>{customer && ['unpaid', 'overdue'].includes(item.status) ? <button className="table-action" onClick={() => onUploadProof(item)}>Kirim bukti</button> : canReviewPayments && pendingPayment ? <button className="table-action" disabled={reviewBusyId === pendingPayment.id} onClick={() => onReviewPayment(pendingPayment, 'verified')}>{reviewBusyId === pendingPayment.id ? 'Menyimpan...' : 'Verifikasi'}</button> : '—'}</td>}</tr>{expandedInvoiceId === item.id && <tr><td colSpan={customer ? 7 : hasActions ? 8 : 7}><div className="invoice-detail">{(item.items || []).length ? item.items.map(line => <div key={line.id}><span>{line.description} · {line.qty} × {formatCurrency(line.unit_price)}</span><strong>{formatCurrency(line.subtotal)}</strong></div>) : <span>Tidak ada rincian item.</span>}</div><div className="payment-history"><strong>Riwayat transaksi</strong>{payments.length ? payments.map(payment => <article key={payment.id}><div><span>{statusLabel(payment.status)} · {payment.method.replaceAll('_', ' ')} · {formatBusinessDate(payment.created_at)}</span><small>{payment.notes || (payment.verified_at ? `Diproses ${formatBusinessDate(payment.verified_at)}` : '')}</small></div><div className="row-actions"><button className="table-action" onClick={() => onDownloadProof(payment.proof_file_path)}>Bukti</button>{canReviewPayments && payment.status === 'submitted' && <><button className="table-action" disabled={reviewBusyId === payment.id} onClick={() => onReviewPayment(payment, 'verified')}>Verifikasi</button><button className="table-action danger-action" disabled={reviewBusyId === payment.id} onClick={() => onReviewPayment(payment, 'rejected')}>Tolak</button></>}</div></article>) : <span>Belum ada transaksi pembayaran.</span>}</div></td></tr>}</Fragment>
+  })}</tbody></table></div>
 }
 
 function ProjectTable({ projects, canManage = false, onManage }) {
@@ -206,20 +188,19 @@ function usePortalSection(path, search, role, defaultSection, onNavigate) {
   return [active, setActive, route?.conversationId || '']
 }
 
-function CustomerPortal({ data, businessData, businessLoading, businessError, approvalBusyId, onRetry, company, roleLabel, onModal, onTicketStatus, onApprovalDecision, leave, displayName, initials, profile, onNavigate, path, search }) {
+function CustomerPortal({ businessData, businessLoading, businessError, approvalBusyId, onRetry, company, roleLabel, onUploadProof, onPaymentReview, onProofDownload, onApprovalDecision, leave, displayName, initials, profile, onNavigate, path, search }) {
   const [active, setActive, conversationId] = usePortalSection(path, search, profile.role, 'Beranda', onNavigate)
   const companyName = company?.name || 'Perusahaan belum terhubung'
   const companyInvoices = businessData.invoices
   const companyProjects = businessData.projects
   const companyServices = businessData.services.filter(service => service.status === 'active')
-  const companyTickets = data.tickets.filter(item => item.company === companyName)
   const activeProject = companyProjects.find(project => !['completed', 'cancelled'].includes(project.status)) || companyProjects[0]
   const pendingApproval = businessData.approvals.find(item => item.status === 'pending')
   const outstandingInvoices = companyInvoices.filter(isOutstandingInvoice)
   const outstandingTotal = outstandingInvoices.reduce((total, invoice) => total + Number(invoice.total), 0)
   const lastActiveUntil = companyServices.map(item => item.active_until).filter(Boolean).sort().at(-1)
   const nav = [[LayoutDashboard, 'Beranda'], [BriefcaseBusiness, 'Layanan'], [FileText, 'Kontrak'], [WalletCards, 'Billing'], [TrendingUp, 'Proyek'], [CalendarDays, 'Konsultasi'], [TicketCheck, 'Support'], [Package, 'Knowledge Base']]
-  const openTicket = () => onModal('ticket')
+  const supportTicketId = new URLSearchParams(search).get('ticket') || ''
 
   return (
     <div className="portal-layout customer">
@@ -227,7 +208,7 @@ function CustomerPortal({ data, businessData, businessLoading, businessError, ap
       <main className="portal-main">
         <header className="portal-topbar"><button className="mobile-menu" aria-label="Menu"><Menu size={20} /></button><div className="breadcrumb">Customer Portal <ChevronRight size={14} /><strong>{active}</strong></div><div className="topbar-actions"><button aria-label="Cari"><Search size={18} /></button><NotificationBell profileId={profile.id} onNavigate={onNavigate} /><div className="top-avatar">{initials}</div><button onClick={leave} aria-label="Keluar"><LogOut size={18} /></button></div></header>
         <div className="portal-content">
-          <div className="page-heading"><div><p>PORTAL PELANGGAN · {companyName.toUpperCase()}</p><h1>{active === 'Beranda' ? <>Selamat datang kembali, <span>{displayName}</span></> : active}</h1></div>{active === 'Support' && <button className="primary-button" onClick={openTicket}><Plus size={16} />Buat Tiket</button>}</div>
+          <div className="page-heading"><div><p>PORTAL PELANGGAN · {companyName.toUpperCase()}</p><h1>{active === 'Beranda' ? <>Selamat datang kembali, <span>{displayName}</span></> : active}</h1></div></div>
           <BusinessLoadState loading={businessLoading} error={businessError} onRetry={onRetry} />
           {active === 'Beranda' && <>
             <section className="customer-kpis"><article><div className="metric-icon blue"><Package size={19} /></div><div><span>Layanan Aktif</span><strong>{companyServices.length} Paket</strong></div><small>{lastActiveUntil ? `Valid sampai ${new Date(`${lastActiveUntil}T00:00:00`).getFullYear()}` : 'Tidak ada layanan aktif'}</small></article><article><div className="metric-icon amber"><WalletCards size={19} /></div><div><span>Tagihan Belum Lunas</span><strong>{formatCurrency(outstandingTotal)}</strong></div><small className="warning">{outstandingInvoices.length} invoice</small></article><article><div className="metric-icon green"><TrendingUp size={19} /></div><div><span>Progres Implementasi</span><strong>{activeProject?.progress_percent ?? 0}%</strong></div><div className="progress"><i style={{ width: `${activeProject?.progress_percent ?? 0}%` }} /></div></article></section>
@@ -236,8 +217,8 @@ function CustomerPortal({ data, businessData, businessLoading, businessError, ap
             </section>
               <section className="panel invoice-panel"><div className="panel-head"><div><span>BILLING</span><h2>Invoice terbaru</h2></div><button onClick={() => setActive('Billing')}>Semua <ArrowRight size={14} /></button></div><InvoiceRows invoices={companyInvoices.slice(0, 3)} /></section></div>
           </>}
-          {active === 'Billing' && <section className="panel data-panel"><div className="panel-head"><div><span>PEMBAYARAN</span><h2>Invoice perusahaan</h2></div><span>{companyInvoices.length} invoice</span></div><InvoiceTable invoices={companyInvoices} customer /></section>}
-          {active === 'Support' && <section className="panel data-panel"><div className="panel-head"><div><span>DUKUNGAN</span><h2>Tiket support</h2></div><span>{companyTickets.length} tiket</span></div><TicketTable tickets={companyTickets} onStatus={onTicketStatus} customer /></section>}
+          {active === 'Billing' && <section className="panel data-panel"><div className="panel-head"><div><span>PEMBAYARAN</span><h2>Invoice perusahaan</h2></div><span>{companyInvoices.length} invoice</span></div><InvoiceTable invoices={companyInvoices} customer onUploadProof={onUploadProof} onReviewPayment={onPaymentReview} onDownloadProof={onProofDownload} /></section>}
+          {active === 'Support' && <SupportCenter profile={profile} role={profile.role} companyId={company?.id} selectedTicketId={supportTicketId} onNavigate={onNavigate} />}
           {active === 'Proyek' && <section className="panel data-panel"><div className="panel-head"><div><span>IMPLEMENTASI</span><h2>Proyek perusahaan</h2></div></div><ProjectTable projects={companyProjects} /></section>}
           {active === 'Layanan' && <section className="panel data-panel"><div className="panel-head"><div><span>LANGGANAN</span><h2>Layanan perusahaan</h2></div><span>{businessData.services.length} layanan</span></div><ServiceTable services={businessData.services} /></section>}
           {active === 'Kontrak' && <section className="panel data-panel"><div className="panel-head"><div><span>DOKUMEN KERJA SAMA</span><h2>Kontrak perusahaan</h2></div><span>{businessData.contracts.length} kontrak</span></div><ContractTable contracts={businessData.contracts} /></section>}
@@ -249,7 +230,7 @@ function CustomerPortal({ data, businessData, businessLoading, businessError, ap
   )
 }
 
-function EmployeePortal({ data, businessData, businessLoading, businessError, onRetry, company, roleLabel, displayName, initials, profile, unreadConsultationCount, setUnreadConsultationCount, onCreateProject, onCreateInvoice, onManageProject, leave, onTicketStatus, onNavigate, path, search }) {
+function EmployeePortal({ businessData, businessLoading, businessError, paymentBusy, onRetry, company, roleLabel, displayName, initials, profile, unreadConsultationCount, setUnreadConsultationCount, onCreateProject, onCreateInvoice, onManageProject, onPaymentReview, onProofDownload, leave, onNavigate, path, search }) {
   const [active, navigateToSection, conversationId] = usePortalSection(path, search, profile.role, 'Dashboard', onNavigate)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -338,7 +319,7 @@ function EmployeePortal({ data, businessData, businessLoading, businessError, on
 
   return (
     <div className="portal-layout employee">
-      <aside className="portal-sidebar employee-sidebar"><Logo inverse /><div className="sidebar-section">WORKSPACE</div><nav>{nav.map(([Icon, label]) => <button key={label} className={active === label ? 'active' : ''} onClick={() => setActive(label)}><Icon size={18} /><span>{label}</span>{label === 'Support' && <b>{data.tickets.filter(ticket => !['Closed', 'Resolved'].includes(ticket.status)).length}</b>}</button>)}</nav><div className="sidebar-account dark"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleLabel} · {company?.name || 'DSI'}</span></div><button onClick={leave} aria-label="Keluar"><LogOut size={16} /></button></div></aside>
+      <aside className="portal-sidebar employee-sidebar"><Logo inverse /><div className="sidebar-section">WORKSPACE</div><nav>{nav.map(([Icon, label]) => <button key={label} className={active === label ? 'active' : ''} onClick={() => setActive(label)}><Icon size={18} /><span>{label}</span></button>)}</nav><div className="sidebar-account dark"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleLabel} · {company?.name || 'DSI'}</span></div><button onClick={leave} aria-label="Keluar"><LogOut size={16} /></button></div></aside>
       <main className="portal-main">
         <header className="portal-topbar employee-topbar"><label className="global-search"><Search size={17} /><input aria-label="Cari data" placeholder="Cari perusahaan, proyek, invoice..." value={query} onChange={onSearch} /><kbd>Ctrl K</kbd></label><div className="topbar-actions"><NotificationBell profileId={profile.id} onNavigate={onNavigate} onUnreadConsultationChange={setUnreadConsultationCount} /><div className="top-avatar navy">{initials}</div><button onClick={leave} aria-label="Keluar"><LogOut size={18} /></button></div></header>
         <div className="portal-content employee-content">
@@ -353,8 +334,8 @@ function EmployeePortal({ data, businessData, businessLoading, businessError, on
           </>}
           {active === 'CRM' && <section className="panel data-panel"><div className="panel-head"><div><span>CRM PERUSAHAAN</span><h2>{visibleCompanies.length} perusahaan</h2></div></div><BusinessListControls status={statusFilter} onStatusChange={onStatusFilter} statuses={[{ value: 'active', label: 'Aktif' }, { value: 'inactive', label: 'Tidak aktif' }]} sortLabel={['Nama A–Z', 'Nama Z–A']} sortOrder={sortOrder} onSortChange={onSortOrder} /><CompanyTable companies={rowsForPage(visibleCompanies)} businessData={businessData} /><TablePagination page={pageForRows(visibleCompanies)} pageCount={pageCount(visibleCompanies)} onChange={setPage} total={visibleCompanies.length} /></section>}
           {active === 'Proposal' && <section className="panel data-panel"><div className="panel-head"><div><span>PROPOSAL & PENAWARAN</span><h2>{visibleQuotations.length} quotation</h2></div></div><BusinessListControls status={statusFilter} onStatusChange={onStatusFilter} statuses={quotationStatuses} sortLabel={['Terlama', 'Terbaru']} sortOrder={sortOrder} onSortChange={onSortOrder} /><QuotationTable quotations={rowsForPage(visibleQuotations)} /><TablePagination page={pageForRows(visibleQuotations)} pageCount={pageCount(visibleQuotations)} onChange={setPage} total={visibleQuotations.length} /></section>}
-          {active === 'Finance' && <section className="panel data-panel"><div className="panel-head"><div><span>FINANCE</span><h2>{visibleInvoices.length} invoice · {formatCurrency(outstandingTotal)} outstanding</h2></div></div><BusinessListControls status={statusFilter} onStatusChange={onStatusFilter} statuses={invoiceStatusOptions} sortLabel={['Jatuh tempo terdekat', 'Jatuh tempo terjauh']} sortOrder={sortOrder} onSortChange={onSortOrder} /><InvoiceTable invoices={rowsForPage(visibleInvoices)} /><TablePagination page={pageForRows(visibleInvoices)} pageCount={pageCount(visibleInvoices)} onChange={setPage} total={visibleInvoices.length} /></section>}
-          {active === 'Support' && <section className="panel data-panel"><div className="panel-head"><div><span>SUPPORT & SLA</span><h2>{data.tickets.length} tiket tercatat</h2></div></div><TicketTable tickets={data.tickets} onStatus={onTicketStatus} /></section>}
+          {active === 'Finance' && <section className="panel data-panel"><div className="panel-head"><div><span>FINANCE</span><h2>{visibleInvoices.length} invoice · {formatCurrency(outstandingTotal)} outstanding</h2></div></div><BusinessListControls status={statusFilter} onStatusChange={onStatusFilter} statuses={invoiceStatusOptions} sortLabel={['Jatuh tempo terdekat', 'Jatuh tempo terjauh']} sortOrder={sortOrder} onSortChange={onSortOrder} /><InvoiceTable invoices={rowsForPage(visibleInvoices)} canReviewPayments={profile.role === 'finance' || isAdmin} reviewBusyId={paymentBusy} onReviewPayment={onPaymentReview} onDownloadProof={onProofDownload} /><TablePagination page={pageForRows(visibleInvoices)} pageCount={pageCount(visibleInvoices)} onChange={setPage} total={visibleInvoices.length} /></section>}
+          {active === 'Support' && <SupportCenter profile={profile} role={profile.role} companyId={company?.id} selectedTicketId={new URLSearchParams(search).get('ticket') || ''} onNavigate={onNavigate} />}
           {active === 'Proyek' && <><section className="panel data-panel"><div className="panel-head"><div><span>DELIVERY</span><h2>{visibleProjects.length} proyek implementasi</h2></div></div><BusinessListControls status={statusFilter} onStatusChange={onStatusFilter} statuses={projectStatusOptions} sortLabel={['Target terdekat', 'Target terjauh']} sortOrder={sortOrder} onSortChange={onSortOrder} /><ProjectTable projects={rowsForPage(visibleProjects)} canManage={canManageProject} onManage={onManageProject} /><TablePagination page={pageForRows(visibleProjects)} pageCount={pageCount(visibleProjects)} onChange={setPage} total={visibleProjects.length} /></section><section className="panel data-panel"><div className="panel-head"><div><span>KEPUTUSAN PELANGGAN</span><h2>Riwayat approval proyek</h2></div></div><ApprovalTable approvals={businessData.approvals} projects={businessData.projects} /></section></>}
           {active === 'Konsultasi' && <ConsultationCenter profile={profile} role={profile.role} search={search} conversationId={conversationId} onNavigate={onNavigate} />}
           {active === 'Laporan' && <section className="panel module-summary"><div className="metric-icon blue"><BarChart3 size={20} /></div><h2>Ringkasan laporan</h2><p>{businessData.companies.length} perusahaan, {businessData.projects.length} proyek, {businessData.quotations.length} quotation, dan {businessData.invoices.length} invoice tercatat.</p></section>}
@@ -366,12 +347,12 @@ function EmployeePortal({ data, businessData, businessLoading, businessError, on
 }
 
 export default function PortalWorkspace({ profile, company, roleLabel, path, search, onNavigate, onSignOut, logoutError }) {
-  const [data, setData] = useState(() => ({ tickets: [...seedData.tickets] }))
   const [businessData, setBusinessData] = useState(emptyBusinessData)
   const [businessLoading, setBusinessLoading] = useState(true)
   const [businessError, setBusinessError] = useState('')
-  const [modal, setModal] = useState(null)
   const [businessDialog, setBusinessDialog] = useState(null)
+  const [paymentInvoice, setPaymentInvoice] = useState(null)
+  const [paymentBusy, setPaymentBusy] = useState('')
   const [approvalBusyId, setApprovalBusyId] = useState('')
   const [toast, setToast] = useState('')
   const [unreadConsultationCount, setUnreadConsultationCount] = useState(0)
@@ -411,22 +392,6 @@ export default function PortalWorkspace({ profile, company, roleLabel, path, sea
     return () => window.clearTimeout(timer)
   }, [refreshBusinessData])
 
-  const update = (collection, id, changes) => setData(current => ({
-    ...current,
-    [collection]: current[collection].map(item => item.id === id ? { ...item, ...changes } : item),
-  }))
-  const saveForm = form => {
-    if (modal === 'ticket') {
-      const ticket = { ...form, id: `TKT-${Date.now().toString().slice(-6)}`, company: customer ? company?.name : form.company, status: 'Open', createdAt: new Date().toISOString() }
-      setData(current => ({ ...current, tickets: [ticket, ...current.tickets] }))
-      setModal(null)
-      notify('Tiket support tersimpan sementara.')
-    }
-  }
-  const changeTicketStatus = (id, status) => {
-    update('tickets', id, { status })
-    notify(`Status tiket ${id} diperbarui menjadi ${status}.`)
-  }
   const changeApprovalDecision = async (id, decision) => {
     setApprovalBusyId(id)
     try {
@@ -444,14 +409,58 @@ export default function PortalWorkspace({ profile, company, roleLabel, path, sea
     if (!refreshed) throw new Error('Data berhasil dikirim, tetapi daftar terbaru gagal dimuat. Coba muat ulang data.')
     notify('Data berhasil disimpan.')
   }
+  const handleSubmitPayment = async payment => {
+    if (!paymentInvoice) return
+    setPaymentBusy(paymentInvoice.id)
+    try {
+      await submitPaymentProof({ invoice: paymentInvoice, ...payment })
+      setPaymentInvoice(null)
+      notify('Bukti pembayaran terkirim dan menunggu verifikasi Finance.')
+      await refreshBusinessData()
+    } finally {
+      setPaymentBusy('')
+    }
+  }
+  const handlePaymentReview = async (payment, decision) => {
+    const notes = decision === 'rejected'
+      ? window.prompt('Alasan penolakan (opsional):', '')
+      : ''
+    if (notes === null) return
+    if (decision === 'verified' && !window.confirm('Verifikasi pembayaran ini dan tandai invoice sebagai lunas?')) return
+    setPaymentBusy(payment.id)
+    try {
+      await reviewPayment(payment.id, decision, notes)
+      notify(decision === 'verified' ? 'Pembayaran diverifikasi dan invoice ditandai lunas.' : 'Bukti ditolak; invoice dikembalikan ke belum dibayar.')
+      await refreshBusinessData()
+    } catch (reviewError) {
+      notify(`Pembayaran gagal diproses: ${reviewError?.message || 'Terjadi kesalahan.'}`)
+    } finally {
+      setPaymentBusy('')
+    }
+  }
+  const handleProofDownload = async path => {
+    const popup = window.open('about:blank', '_blank')
+    if (!popup) {
+      notify('Izinkan pop-up untuk membuka bukti pembayaran.')
+      return
+    }
+    popup.opener = null
+    try {
+      const signedUrl = await createPaymentProofUrl(path)
+      popup.location.href = signedUrl
+    } catch (downloadError) {
+      popup.close()
+      notify(`Bukti pembayaran gagal dibuka: ${downloadError?.message || 'Terjadi kesalahan.'}`)
+    }
+  }
   const leave = () => onSignOut()
 
   return <>
     {customer
-      ? <CustomerPortal data={data} businessData={businessData} businessLoading={businessLoading} businessError={businessError} approvalBusyId={approvalBusyId} onRetry={() => void refreshBusinessData()} company={company} roleLabel={roleLabel} onModal={setModal} onTicketStatus={changeTicketStatus} onApprovalDecision={changeApprovalDecision} leave={leave} displayName={displayName} initials={initials} profile={profile} onNavigate={onNavigate} path={path} search={search} />
-      : <EmployeePortal data={data} businessData={businessData} businessLoading={businessLoading} businessError={businessError} onRetry={() => void refreshBusinessData()} company={company} roleLabel={roleLabel} displayName={displayName} initials={initials} profile={profile} unreadConsultationCount={unreadConsultationCount} setUnreadConsultationCount={setUnreadConsultationCount} onCreateProject={() => setBusinessDialog({ mode: 'create-project' })} onCreateInvoice={() => setBusinessDialog({ mode: 'create-invoice' })} onManageProject={project => setBusinessDialog({ mode: 'manage-project', project })} leave={leave} onTicketStatus={changeTicketStatus} onNavigate={onNavigate} path={path} search={search} />}
+      ? <CustomerPortal businessData={businessData} businessLoading={businessLoading} businessError={businessError} approvalBusyId={approvalBusyId} onRetry={() => void refreshBusinessData()} company={company} roleLabel={roleLabel} onUploadProof={setPaymentInvoice} onPaymentReview={handlePaymentReview} onProofDownload={handleProofDownload} onApprovalDecision={changeApprovalDecision} leave={leave} displayName={displayName} initials={initials} profile={profile} onNavigate={onNavigate} path={path} search={search} />
+      : <EmployeePortal businessData={businessData} businessLoading={businessLoading} businessError={businessError} paymentBusy={paymentBusy} onRetry={() => void refreshBusinessData()} company={company} roleLabel={roleLabel} displayName={displayName} initials={initials} profile={profile} unreadConsultationCount={unreadConsultationCount} setUnreadConsultationCount={setUnreadConsultationCount} onCreateProject={() => setBusinessDialog({ mode: 'create-project' })} onCreateInvoice={() => setBusinessDialog({ mode: 'create-invoice' })} onManageProject={project => setBusinessDialog({ mode: 'manage-project', project })} onPaymentReview={handlePaymentReview} onProofDownload={handleProofDownload} leave={leave} onNavigate={onNavigate} path={path} search={search} />}
     {businessDialog && <BusinessDataDialog mode={businessDialog.mode} project={businessDialog.project} businessData={businessData} profile={profile} onClose={() => setBusinessDialog(null)} onSaved={handleBusinessDialogSaved} />}
-    {modal && <Modal onClose={() => setModal(null)} onSubmit={saveForm} customerMode={customer} defaultCompany={company?.name || 'DSI'} />}
+    {paymentInvoice && <PaymentProofDialog invoice={paymentInvoice} busy={paymentBusy === paymentInvoice.id} onClose={() => setPaymentInvoice(null)} onSubmit={handleSubmitPayment} />}
     {toast && <div className="toast-message" role="status"><CircleCheck size={17} />{toast}<button onClick={() => setToast('')} aria-label="Tutup notifikasi"><X size={15} /></button></div>}
     {logoutError && <div className="toast-message auth-error-toast" role="alert"><X size={17} />{logoutError}</div>}
   </>

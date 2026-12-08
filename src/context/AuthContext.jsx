@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AuthContext } from './auth-context'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import { getCompanyById, getProfileByUserId } from '../services/profileService'
+import { getCompanyById, getCurrentProfile } from '../services/profileService'
 
 function getErrorMessage(error) {
   return error instanceof Error ? error.message : 'Terjadi kesalahan autentikasi.'
@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
     setAuthError('')
     setUser(session.user)
     try {
-      const userProfile = await getProfileByUserId(session.user.id)
+      const userProfile = await getCurrentProfile()
       if (!userProfile.is_active) {
         preservedSignOutError.current = 'Akun ini dinonaktifkan. Hubungi administrator DSI.'
         const { error } = await supabase.auth.signOut()

@@ -18,7 +18,7 @@ export async function listConversations(userId) {
       company:companies!conversations_company_id_fkey(id, name),
       request:consultation_requests!conversations_consultation_request_id_fkey(
         id, created_by, description, category, preferred_schedule, status, priority,
-        requester:profiles!consultation_requests_created_by_fkey(id, full_name, email)
+        requester:profiles!consultation_requests_created_by_fkey(id, full_name)
       )
     `)
     .order('last_message_at', { ascending: false })
@@ -48,12 +48,7 @@ export async function listConversations(userId) {
 }
 
 export async function listAssignableStaff() {
-  const { data, error } = await getClient()
-    .from('profiles')
-    .select('id, full_name, role')
-    .eq('is_active', true)
-    .neq('role', 'customer')
-    .order('full_name')
+  const { data, error } = await getClient().rpc('list_assignable_staff')
   if (error) throw error
   return data
 }

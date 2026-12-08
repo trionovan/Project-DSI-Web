@@ -21,7 +21,7 @@ The app connects Supabase Auth, the core `companies`, `profiles`, and `audit_log
 3. Copy the project URL into `VITE_SUPABASE_URL`.
 4. Copy the **anon / publishable** key into `VITE_SUPABASE_ANON_KEY`. Use the legacy JWT anon key or the `sb_publishable_...` key; this key is designed for browser use and access is controlled by RLS.
 5. Keep `SUPABASE_SERVICE_ROLE_KEY` and all seed-account passwords private in `.env`. Never rename them with a `VITE_` prefix, paste them into frontend code, or commit `.env`. `.env` is ignored by Git.
-6. Fill the seed account email, name, and strong password values. Each account needs its own email address.
+6. Fill the required seed account email, name, and strong password values. Each account needs its own email address. Optional `SEED_SUPPORT_*`, `SEED_FINANCE_*`, and `SEED_PM_*` accounts are skipped when all three fields are empty; if you use one, fill in its email, password, and name.
 7. Restart the Vite server after editing `.env`.
 
 ## 3. Apply the migration
@@ -58,11 +58,12 @@ The provisioning script uses the service-role key locally and is never imported 
 
 1. Ensure the migration and company seed are applied.
 2. Set `SUPABASE_SERVICE_ROLE_KEY` in the uncommitted local `.env`. In the dashboard, locate the server-side service-role/secret key under **Project Settings → API Keys**. Do not expose it in browser code.
-3. Check all four account emails and strong passwords in `.env`:
+3. Check the four required account emails and strong passwords in `.env`:
    - first customer linked to `PT Nusantara Tekstil`
    - second customer linked to `PT Sinar Elektronik`
    - DSI administrator
    - DSI super administrator
+   - optionally, technical support, finance, and project manager accounts
 4. Run:
 
    ```sh
@@ -70,7 +71,7 @@ The provisioning script uses the service-role key locally and is never imported 
    ```
 
    Node.js 20.6 or later is required for `--env-file`.
-5. Confirm the output lists the four provisioned roles, then inspect `public.profiles` in Supabase. The script does not reset an existing user's password; update that account through Supabase Admin or the password-reset flow if needed.
+5. Confirm the output lists the provisioned roles, then inspect `public.profiles` in Supabase. The script does not reset an existing user's password; update that account through Supabase Admin or the password-reset flow if needed.
 
 ## 8. Test sign-in and role routing
 
@@ -119,8 +120,26 @@ The core-auth, consultation, and messaging migrations are already numbered 0001�
 
 **Exact SQL Editor order for this session:** run `202612080004_business_data.sql` first, then `seed_0004.sql`. Migration 0004 depends on the existing core-auth role helpers and company records; the seed depends on migration 0004.
 
+## 12. Apply finance, support, and audit integration
+
+1. In Supabase SQL Editor, run the complete new file `supabase/migrations/202612080005_finance_support_audit.sql` after migrations 0001–0004 have been applied. Do not edit the earlier migrations.
+2. Confirm `payments`, `support_tickets`, `ticket_messages`, and `ticket_attachments` exist with RLS enabled.
+3. Confirm the private `payment-proofs` and `ticket-attachments` buckets have a 10 MB limit and allow only PDF, JPG, and PNG.
+4. Confirm customers can select only their company invoices, submit payment proof, and cannot directly update invoice rows. Confirm `finance` can verify/reject payments.
+5. Confirm technical support sees only assigned tickets, and customer queries for ticket messages never return internal notes.
+6. Follow [FINAL_TEST.md](./FINAL_TEST.md). Payment proof submission and ticket replies notify relevant users in the app notification bell.
+
+## 13. Apply staff assignment and profile access fixes
+
+The migration is safe to re-run and leaves migrations 0001–0005 unchanged.
+
+1. In Supabase SQL Editor, run `supabase/migrations/202612080006_staff_assignment_profile_rls.sql` after migrations 0001–0005.
+2. Confirm active technical-support, admin, and super-admin accounts appear in both assignment dropdowns.
+3. Confirm profile directory queries expose only `id`, `full_name`, and `role`; customers cannot read profiles from other companies.
+4. Confirm ticket resolutions can be saved only when the status is resolved or closed, and that status updates refresh the ticket list and detail.
+
 ## Current limitations
 
-- Live authentication, SQL execution, SMTP delivery, RLS behavior, account provisioning, consultations/messaging, business-data policies, and refresh-session checks must be verified against the connected Supabase project.
-- Customer/admin business dashboards use Supabase after applying migration 0004 and its seed. Support tickets remain temporary in-memory examples; standalone leads and payment processing are not part of this migration.
+- Live authentication, SQL execution, SMTP delivery, RLS behavior, account provisioning, consultations/messaging, business data, payment storage, support tickets, audit triggers, and refresh-session checks must be verified against the connected Supabase project.
+- Customer/admin business dashboards, payment proofs, and support tickets use Supabase after applying migrations 0004–0006 and the optional seed. Payment gateway processing is not implemented.
 - The service-role script should only be run by an administrator on a trusted local machine with `.env` excluded from version control.

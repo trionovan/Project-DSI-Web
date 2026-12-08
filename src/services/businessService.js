@@ -31,7 +31,7 @@ export async function loadBusinessWorkspace(role, companyId) {
     .select('id, company_id, number, title, total, status, valid_until, created_at, company:companies!quotations_company_id_fkey(name)')
     .order('created_at', { ascending: false }))
   const invoicesQuery = filterCompany(client.from('invoices')
-    .select('id, company_id, number, issue_date, due_date, total, status, items:invoice_items(id, description, qty, unit_price, subtotal), company:companies!invoices_company_id_fkey(name)')
+    .select('id, company_id, number, issue_date, due_date, total, status, items:invoice_items(id, description, qty, unit_price, subtotal), payments(id, amount, method, proof_file_path, status, submitted_by, verified_by, verified_at, notes, created_at), company:companies!invoices_company_id_fkey(name)')
     .order('due_date', { ascending: true }))
   const approvalsQuery = client.from('approvals')
     .select('id, project_id, title, description, status, requested_at, decided_by, decided_at')

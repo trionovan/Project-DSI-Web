@@ -5,14 +5,11 @@ function getClient() {
   return supabase
 }
 
-export async function getProfileByUserId(userId) {
-  const { data, error } = await getClient()
-    .from('profiles')
-    .select('id, full_name, email, role, company_id, is_active')
-    .eq('id', userId)
-    .single()
+export async function getCurrentProfile() {
+  const { data, error } = await getClient().rpc('get_my_profile')
   if (error) throw error
-  return data
+  if (!data?.length) throw new Error('Profil akun tidak ditemukan.')
+  return data[0]
 }
 
 export async function getCompanyById(companyId) {

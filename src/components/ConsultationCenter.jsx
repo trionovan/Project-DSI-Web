@@ -407,7 +407,7 @@ export default function ConsultationCenter({ profile, role, search = '', convers
       </div>}
       {!creating && !selected && <div className="consultation-empty"><MessageCircle size={28} /><strong>{customer ? 'Pilih percakapan atau ajukan konsultasi' : 'Pilih permintaan dari inbox'}</strong><span>Riwayat pesan dan pembaruan status akan tampil di sini.</span></div>}
       {!creating && selected && <>
-        <header className="consultation-thread-header"><div><span>{selected.company?.name || 'Perusahaan'}</span><h2>{selected.subject}</h2><small>{selected.request?.requester?.full_name || selected.request?.requester?.email || ''}{selected.request?.category ? ` · ${selected.request.category}` : ''}</small></div>
+        <header className="consultation-thread-header"><div><span>{selected.company?.name || 'Perusahaan'}</span><h2>{selected.subject}</h2><small>{selected.request?.requester?.full_name || ''}{selected.request?.category ? ` · ${selected.request.category}` : ''}</small></div>
           {selected.request && <div className="consultation-controls">
             {!customer && <select aria-label="Status konsultasi" value={selected.request.status} onChange={event => void changeStatus(event.target.value)}>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>}
             {isAdmin && <select aria-label="Petugas ditugaskan" value={selected.assigned_to} onChange={event => void changeAssignee(event.target.value)}>{staff.map(member => <option key={member.id} value={member.id}>{member.full_name} · {member.role.replaceAll('_', ' ')}</option>)}</select>}
