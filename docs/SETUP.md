@@ -1,0 +1,93 @@
+# Supabase setup
+
+This session connects Supabase Auth and the core `companies`, `profiles`, and `audit_logs` schema. Business modules such as leads, proposals, invoices, projects, and tickets are not included yet.
+
+## 1. Create a Supabase project
+
+1. Sign in at [Supabase](https://supabase.com/) and create a new project for DSI.
+2. Save the database password in a password manager. It is not needed in the frontend `.env`.
+3. Wait until the project status is ready.
+
+## 2. Configure local environment
+
+1. From the repository root, copy the example:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   macOS/Linux: `cp .env.example .env`.
+2. In the Supabase dashboard, open **Project Settings → API** (or **Project Settings → API Keys**).
+3. Copy the project URL into `VITE_SUPABASE_URL`.
+4. Copy the **anon / publishable** key into `VITE_SUPABASE_ANON_KEY`. Use the legacy JWT anon key or the `sb_publishable_...` key; this key is designed for browser use and access is controlled by RLS.
+5. Keep `SUPABASE_SERVICE_ROLE_KEY` and all seed-account passwords private in `.env`. Never rename them with a `VITE_` prefix, paste them into frontend code, or commit `.env`. `.env` is ignored by Git.
+6. Fill the seed account email, name, and strong password values. Each account needs its own email address.
+7. Restart the Vite server after editing `.env`.
+
+## 3. Apply the migration
+
+1. In Supabase, open **SQL Editor → New query**.
+2. Copy the complete contents of `supabase/migrations/202612080001_core_auth.sql` into the editor and run it.
+3. Confirm that `public.companies`, `public.profiles`, `public.audit_logs`, the `app_role` enum, functions, triggers, and RLS policies were created.
+
+The migration creates these roles: `customer`, `sales`, `consultant`, `project_manager`, `finance`, `technical_support`, `hr`, `executive`, `admin`, and `super_admin`. All non-customer roles are treated as staff by `is_staff()`. Only the executive role is routed to the executive dashboard; other staff roles go to the staff dashboard.
+
+## 4. Seed the two companies
+
+1. Open a new query in the SQL Editor.
+2. Run the contents of `supabase/seed.sql`.
+3. Confirm the companies `PT Nusantara Tekstil` and `PT Sinar Elektronik` appear in `public.companies`.
+
+## 5. Disable public registration
+
+1. Open **Authentication → Sign In / Providers** (the exact menu label can vary with Supabase dashboard updates).
+2. Turn off **Allow new users to sign up** / **Enable signups**.
+3. Save the setting. User accounts must be provisioned by an administrator; the application contains no public sign-up form.
+
+## 6. Configure password recovery
+
+1. Open **Authentication → URL Configuration**.
+2. Set **Site URL** to `http://localhost:5173` for local development.
+3. Add `http://localhost:5173/reset-password` to **Redirect URLs**.
+4. For deployment, add the production origin and its `/reset-password` URL. Do not use a wildcard URL in production.
+5. Configure Supabase email/SMTP delivery if the project does not already have a working mail provider. Recovery links cannot be verified until email delivery is enabled.
+
+## 7. Provision initial accounts
+
+The provisioning script uses the service-role key locally and is never imported by the frontend.
+
+1. Ensure the migration and company seed are applied.
+2. Set `SUPABASE_SERVICE_ROLE_KEY` in the uncommitted local `.env`. In the dashboard, locate the server-side service-role/secret key under **Project Settings → API Keys**. Do not expose it in browser code.
+3. Check all four account emails and strong passwords in `.env`:
+   - first customer linked to `PT Nusantara Tekstil`
+   - second customer linked to `PT Sinar Elektronik`
+   - DSI administrator
+   - DSI super administrator
+4. Run:
+
+   ```sh
+   npm run seed:users
+   ```
+
+   Node.js 20.6 or later is required for `--env-file`.
+5. Confirm the output lists the four provisioned roles, then inspect `public.profiles` in Supabase. The script does not reset an existing user's password; update that account through Supabase Admin or the password-reset flow if needed.
+
+## 8. Test sign-in and role routing
+
+1. Start the app with `npm run dev`.
+2. Open `http://localhost:5173/login`.
+3. Sign in using a provisioned account:
+   - customer → `/portal/customer`
+   - executive → `/portal/executive`
+   - other staff roles → `/portal/dashboard`
+4. Refresh the protected page. Supabase should restore its own Auth session and the portal should remain protected.
+5. Use **Keluar** and verify that the portal returns to login.
+6. Use **Lupa kata sandi?**, check the account email, follow the recovery link, and set a new password.
+7. For isolation checks, sign in as each customer and verify the profile can read only its own company. The customer business-data tables will be added in later sessions.
+8. Test an inactive profile by setting `profiles.is_active = false` in Supabase while signed out, then sign in. The app should end that session and deny portal access.
+
+## Current limitations
+
+- Live authentication, SQL execution, SMTP delivery, RLS behavior, account provisioning, and refresh-session checks were not run against a Supabase project in this session.
+- The front-end portal currently exposes only the authenticated account/company shell. Business records and operations are intentionally deferred.
+- The service-role script should only be run by an administrator on a trusted local machine with `.env` excluded from version control.

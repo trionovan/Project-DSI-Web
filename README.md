@@ -1,6 +1,6 @@
-# esikatERP Public Website & DSI-IBP Demo
+# esikatERP Public Website & DSI-IBP
 
-React + Vite prototype for the esikatERP public website and the related customer and employee portal demonstrations.
+React + Vite app for the esikatERP public website and authenticated customer/staff portal entry.
 
 ## Run locally
 
@@ -9,13 +9,13 @@ npm install
 npm run dev
 ```
 
-`.env.example` is an optional starter template. Copy it to `.env` if you want a local environment file:
+Configure Supabase by copying `.env.example` to `.env` and filling in the project URL and anon/publishable key:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-On macOS/Linux, use `cp .env.example .env`. The current demo does not read environment variables yet.
+On macOS/Linux, use `cp .env.example .env`. The service-role key and seed-account credentials are only used by the local provisioning script. Never expose them with a `VITE_` prefix or commit `.env`.
 
 Public website routes:
 
@@ -23,14 +23,21 @@ Public website routes:
 - `/product` — Product modules and packages
 - `/news` — News and insights
 - `/news/:slug` — Article detail
+- `/login` — Email/password sign-in (accounts are provisioned by an administrator)
+- `/reset-password` — Request or complete password recovery
+- `/portal/customer` — Customer-only account portal
+- `/portal/dashboard` — Staff account portal
+- `/portal/executive` — Executive-only account portal
 
-The public header links between pages without a full reload. Customer and employee portal demos can be opened from the Login menu.
+The public header links between pages without a full reload. Portal routes require an active Supabase account and the matching role.
 
-## Demo functionality
+## Supabase core
 
-Public consultation requests create leads. The demo portals also support lead status updates, proposal approvals, invoice creation and verification, support tickets, and project progress updates. Demo records are stored in the current browser's `localStorage`; use **Admin → Reset data demo** to restore the seed records.
+Apply `supabase/migrations/202612080001_core_auth.sql`, then `supabase/seed.sql` in the Supabase SQL Editor. Fill the seed account settings in the uncommitted `.env` and run `npm run seed:users` to provision the initial accounts.
 
-This is a front-end demonstration, not a production system. It does not include server-side persistence, real user authentication, actual document uploads, payment processing, or external integrations.
+See [docs/SETUP.md](./docs/SETUP.md) for the full setup and verification guide. [docs/FEATURE_MAP.md](./docs/FEATURE_MAP.md) records the current audit and deferred business modules.
+
+The current implementation covers Auth, profiles, companies, role-based portal access, and audit logging. Leads, consultations, proposals, invoices, projects, tickets, and reporting still need database-backed services and are intentionally deferred. Public product/news copy remains static.
 
 ## Validation
 

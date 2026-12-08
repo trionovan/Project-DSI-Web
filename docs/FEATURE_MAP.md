@@ -1,0 +1,24 @@
+# Feature audit
+
+Audit scope: existing React/Vite app before the Supabase core-auth implementation. The current session implements core accounts and role-based entry only; business data modules remain out of scope.
+
+| Feature | Page/Component | Current status | Needed table(s) | Needed operation | Allowed roles |
+|---|---|---|---|---|---|
+| Public home, products, news, and article detail | `PublicWebsite`, `NewsCard`, `NewsPreview` in `src/App.jsx` | Static marketing content; no database required for this phase | None (future CMS tables only if content editing is needed) | Read static content; public routes | Public |
+| Request a demo / consultation | Public call-to-action buttons | Not connected; button reports that consultation integration is pending | Future `leads` or `consultations` | Create request and notify sales (future phase) | Public |
+| Email/password sign-in and persistent session | `LoginPage`, `AuthProvider` | Supabase Auth client integration implemented; requires project credentials and provisioned account to test end-to-end | Supabase `auth.users`, `profiles` | Sign in, restore session, sign out | All provisioned users |
+| Password reset | `ResetPasswordPage`, `AuthProvider` | Reset-email request and password update flow implemented; requires configured SMTP/redirect settings to test end-to-end | Supabase Auth, `profiles` | Send recovery email, update password | All provisioned users |
+| Profile and company context | `AuthProvider`, `PortalDashboard` | Real Supabase reads implemented with loading/error handling | `profiles`, `companies` | Read current profile and associated company | User reads own profile/company; staff can read staff-visible records |
+| Customer portal entry | `ProtectedPortal`, `PortalDashboard` | Role-protected account shell; customer business records are intentionally not implemented in this phase | `profiles`, `companies`; future service tables | Read own account/company; future business operations | `customer` |
+| Staff dashboard entry | `ProtectedPortal`, `PortalDashboard` | Role-protected account shell; CRM, finance, project, support, and reporting data are intentionally not implemented in this phase | `profiles`, `companies`; future business tables | Read account/company; future business operations | `sales`, `consultant`, `project_manager`, `finance`, `technical_support`, `hr`, `admin`, `super_admin` |
+| Executive dashboard entry | `ProtectedPortal`, `PortalDashboard` | Restricted to executive role; business reporting is out of scope | `profiles`, `companies`; future reporting tables | Read account/company; future aggregate reports | `executive` |
+| Company/profile administration | SQL policies in `supabase/migrations/202612080001_core_auth.sql` | Core schema, triggers, and RLS implemented | `companies`, `profiles` | Admin CRUD; users read own profile and update basic profile fields; protected role/company/status fields | Staff read companies; users read own profile; `admin`, `super_admin` manage |
+| Audit history | SQL trigger in `supabase/migrations/202612080001_core_auth.sql` | Automatic company/profile change audit implemented; no UI yet | `audit_logs` | Triggered insert; admin read | `admin`, `super_admin` read |
+| Account provisioning | `scripts/create-users.js` | Local service-role script implemented; has not been run against a Supabase project | Auth users, `profiles`, `companies` | Idempotently create seed accounts and upsert profiles | Local operator with service-role credential |
+
+## Mock data audit
+
+- There are no separate mock-data files. Previous business demo records were embedded in `src/App.jsx` and persisted in browser `localStorage`; that store and its seeded transaction records were removed in this session.
+- Remaining static content constants in `src/App.jsx`: `publicModules`, `publicProducts`, and `newsArticles`. These are public marketing copy, not account or transactional data.
+- No production role-switcher, demo accounts, or hardcoded customer/staff identity remains in the active app routes.
+- Leads, consultations, proposals, invoices, projects, tickets, and their CRUD operations are not backed by a database in this session and are intentionally not presented as working portal modules.
