@@ -33,11 +33,13 @@ The public header links between pages without a full reload. Portal routes requi
 
 ## Supabase core
 
-Apply `supabase/migrations/202612080001_core_auth.sql`, then `supabase/seed.sql` in the Supabase SQL Editor. Fill the seed account settings in the uncommitted `.env` and run `npm run seed:users` to provision the initial accounts.
+Apply `supabase/migrations/202612080001_core_auth.sql`, then `supabase/seed.sql` in the Supabase SQL Editor. After the core migration is already applied, apply the new `supabase/migrations/202612080002_consultation_messaging.sql` migration for customer consultations, private messaging, notifications, and attachments. Fill the seed account settings in the uncommitted `.env` and run `npm run seed:users` to provision the initial accounts.
 
 See [docs/SETUP.md](./docs/SETUP.md) for the full setup and verification guide. [docs/FEATURE_MAP.md](./docs/FEATURE_MAP.md) records the current audit and deferred business modules.
 
-The current implementation covers Auth, profiles, companies, role-based portal access, and audit logging. Leads, consultations, proposals, invoices, projects, tickets, and reporting still need database-backed services and are intentionally deferred. Public product/news copy remains static.
+The current implementation covers Auth, profiles, companies, role-based portal access, audit logging, customer consultation requests, and customer/staff messaging. CRM leads, proposals, invoices, projects, tickets, and reporting still need database-backed services and are intentionally deferred. Public product/news copy remains static.
+
+Use [docs/TEST_MESSAGING.md](./docs/TEST_MESSAGING.md) for the manual two-browser messaging and cross-company isolation procedure.
 
 ## Validation
 

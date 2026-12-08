@@ -1,0 +1,401 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Bell, Download, MessageCircle, Paperclip, Send, X } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import {
+  assignConsultation,
+  createAttachmentUrl,
+  joinConversation,
+  listAssignableStaff,
+  listConversations,
+  listMessages,
+  listNotifications,
+  markConversationRead,
+  markNotificationRead,
+  sendMessage,
+  submitConsultation,
+  updateConsultationStatus,
+} from '../services/messagingService'
+
+const statusLabels = {
+  new: 'Baru',
+  in_progress: 'Sedang ditangani',
+  waiting_customer: 'Menunggu pelanggan',
+  resolved: 'Selesai',
+  closed: 'Ditutup',
+}
+
+function formatDate(value) {
+  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+export function NotificationBell({ profileId, onNavigate, onUnreadConsultationChange }) {
+  const [notifications, setNotifications] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [unreadConsultations, setUnreadConsultations] = useState(0)
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+
+  const applyNotifications = useCallback(result => {
+    setNotifications(result.notifications)
+    setUnreadCount(result.unreadCount)
+    setUnreadConsultations(result.unreadConsultationCount)
+    onUnreadConsultationChange?.(result.unreadConsultationCount)
+    setError('')
+  }, [onUnreadConsultationChange])
+
+  const refresh = useCallback(async () => {
+    try {
+      const result = await listNotifications(profileId)
+      applyNotifications(result)
+    } catch (loadError) {
+      setError(loadError.message)
+    }
+  }, [applyNotifications, profileId])
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      try {
+        const result = await listNotifications(profileId)
+        if (active) applyNotifications(result)
+      } catch (loadError) {
+        if (active) setError(loadError.message)
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [applyNotifications, profileId])
+
+  useEffect(() => {
+    if (!supabase) return undefined
+    const channel = supabase
+      .channel(`notifications:${profileId}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'notifications',
+        filter: `profile_id=eq.${profileId}`,
+      }, () => { void refresh() })
+      .subscribe(status => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('Notifikasi realtime terputus. Muat ulang notifikasi untuk mencoba lagi.')
+        }
+      })
+    return () => { void supabase.removeChannel(channel) }
+  }, [profileId, refresh])
+
+  const openNotification = async notification => {
+    if (!notification.is_read) {
+      try {
+        await markNotificationRead(notification.id)
+        setNotifications(current => current.map(item => item.id === notification.id ? { ...item, is_read: true } : item))
+        setUnreadCount(count => Math.max(0, count - 1))
+        if (notification.type === 'consultation_request') {
+          setUnreadConsultations(count => Math.max(0, count - 1))
+        }
+      } catch (updateError) {
+        setError(updateError.message)
+        return
+      }
+    }
+    setOpen(false)
+    onNavigate(notification.link)
+  }
+
+  return <div className="notification-menu">
+    <button className="notification-trigger" aria-label={`Notifikasi, ${unreadCount} belum dibaca`} aria-expanded={open} onClick={() => setOpen(current => !current)}>
+      <Bell size={18} />{unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+    </button>
+    {open && <section className="notification-popover" aria-label="Notifikasi">
+      <header><strong>Notifikasi</strong><button onClick={() => setOpen(false)} aria-label="Tutup notifikasi"><X size={15} /></button></header>
+      {error && <p className="notification-error" role="alert">{error}</p>}
+      {!notifications.length && !error && <p className="notification-empty">Belum ada notifikasi.</p>}
+      <div>{notifications.map(notification => <button key={notification.id} className={`notification-item ${notification.is_read ? '' : 'unread'}`} onClick={() => void openNotification(notification)}>
+        <span className="notification-item-icon"><MessageCircle size={16} /></span>
+        <span><strong>{notification.title}</strong><small>{notification.body}</small><time>{formatDate(notification.created_at)}</time></span>
+        {!notification.is_read && <i aria-label="Belum dibaca" />}
+      </button>)}</div>
+    </section>}
+    <span className="sr-only" aria-live="polite">{unreadConsultations} permintaan konsultasi belum dibaca</span>
+  </div>
+}
+
+export default function ConsultationCenter({ profile, role, search = '' }) {
+  const customer = role === 'customer'
+  const isAdmin = role === 'admin' || role === 'super_admin'
+  const initialParams = useMemo(() => new URLSearchParams(search), [search])
+  const initialConversationId = initialParams.get('conversation')
+  const initialRequestId = initialParams.get('request')
+  const [conversations, setConversations] = useState([])
+  const [staff, setStaff] = useState([])
+  const [selectedId, setSelectedId] = useState('')
+  const [messages, setMessages] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadedConversationId, setLoadedConversationId] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [body, setBody] = useState('')
+  const [files, setFiles] = useState([])
+  const messagesLoading = Boolean(selectedId && loadedConversationId !== selectedId)
+  const selected = conversations.find(conversation => conversation.id === selectedId)
+  const newRequestsCount = useMemo(() => conversations.filter(conversation => conversation.request?.status === 'new' && conversation.unread_count > 0).length, [conversations])
+
+  const refreshConversations = useCallback(async () => {
+    const result = await listConversations(profile.id)
+    setConversations(result)
+    return result
+  }, [profile.id])
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      setLoading(true)
+      setError('')
+      try {
+        const [result, staffList] = await Promise.all([
+          refreshConversations(),
+          isAdmin ? listAssignableStaff() : Promise.resolve([]),
+        ])
+        if (!active) return
+        setStaff(staffList)
+        const target = result.find(conversation =>
+          conversation.id === initialConversationId
+          || conversation.consultation_request_id === initialRequestId,
+        )
+        if (target) setSelectedId(target.id)
+      } catch (loadError) {
+        if (active) setError(loadError.message)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [isAdmin, refreshConversations, initialConversationId, initialRequestId])
+
+  useEffect(() => {
+    if (!supabase) return undefined
+    const channel = supabase
+      .channel(`consultation-inbox:${profile.id}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'conversations',
+      }, () => {
+        void refreshConversations().catch(loadError => setError(loadError.message))
+      })
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'consultation_requests',
+      }, () => {
+        void refreshConversations().catch(loadError => setError(loadError.message))
+      })
+      .subscribe(status => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('Koneksi realtime inbox terputus. Muat ulang halaman untuk mencoba lagi.')
+        }
+      })
+    return () => { void supabase.removeChannel(channel) }
+  }, [profile.id, refreshConversations])
+
+  const openConversation = async conversation => {
+    setError('')
+    setMessages([])
+    setLoadedConversationId('')
+    try {
+      await joinConversation(conversation.id)
+      await markConversationRead(conversation.id)
+      setSelectedId(conversation.id)
+      const updated = await refreshConversations()
+      const refreshed = updated.find(item => item.id === conversation.id)
+      if (refreshed) setConversations(updated)
+    } catch (openError) {
+      setError(openError.message)
+    }
+  }
+
+  const refreshMessages = useCallback(async conversationId => {
+    const result = await listMessages(conversationId)
+    setMessages(result)
+    await markConversationRead(conversationId)
+    setLoadedConversationId(conversationId)
+  }, [])
+
+  useEffect(() => {
+    if (!selectedId) return undefined
+    let active = true
+    const loadMessages = async () => {
+      try {
+        const result = await listMessages(selectedId)
+        if (!active) return
+        setMessages(result)
+        await markConversationRead(selectedId)
+        if (!active) return
+        setLoadedConversationId(selectedId)
+        await refreshConversations()
+      } catch (loadError) {
+        if (active) setError(loadError.message)
+      }
+    }
+    void loadMessages()
+
+    if (!supabase) return () => { active = false }
+    const channel = supabase
+      .channel(`messages:${selectedId}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `conversation_id=eq.${selectedId}`,
+      }, () => {
+        void refreshMessages(selectedId).then(refreshConversations).catch(loadError => setError(loadError.message))
+      })
+      .subscribe(status => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setError('Koneksi realtime percakapan terputus. Coba muat ulang halaman.')
+        }
+      })
+    return () => {
+      active = false
+      void supabase.removeChannel(channel)
+    }
+  }, [selectedId, refreshMessages, refreshConversations])
+
+  const createRequest = async event => {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const preferred = formData.get('preferred_schedule')
+    setSubmitting(true)
+    setError('')
+    setNotice('')
+    try {
+      const request = await submitConsultation({
+        subject: String(formData.get('subject') || ''),
+        description: String(formData.get('description') || ''),
+        category: String(formData.get('category') || ''),
+        preferredSchedule: preferred ? new Date(String(preferred)).toISOString() : null,
+      })
+      const result = await refreshConversations()
+      setSelectedId(request.conversation_id)
+      setCreating(false)
+      setNotice('Permintaan konsultasi berhasil dikirim.')
+      if (!result.some(item => item.id === request.conversation_id)) {
+        setError('Permintaan terkirim, tetapi percakapan belum dapat dimuat. Coba muat ulang.')
+      }
+    } catch (submitError) {
+      setError(submitError.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const send = async event => {
+    event.preventDefault()
+    if (!selected) return
+    setSubmitting(true)
+    setError('')
+    try {
+      await sendMessage({ conversation: selected, senderId: profile.id, body, files })
+      setBody('')
+      setFiles([])
+      await refreshMessages(selected.id)
+      await refreshConversations()
+    } catch (sendError) {
+      setError(sendError.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const changeStatus = async status => {
+    if (!selected?.consultation_request_id) return
+    setError('')
+    try {
+      await updateConsultationStatus(selected.consultation_request_id, status)
+      await refreshConversations()
+    } catch (statusError) {
+      setError(statusError.message)
+    }
+  }
+
+  const changeAssignee = async staffId => {
+    if (!selected?.consultation_request_id) return
+    setError('')
+    try {
+      await assignConsultation(selected.consultation_request_id, staffId)
+      await refreshConversations()
+    } catch (assignmentError) {
+      setError(assignmentError.message)
+    }
+  }
+
+  const downloadAttachment = async attachment => {
+    setError('')
+    try {
+      const url = await createAttachmentUrl(attachment.storage_path)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = attachment.file_name
+      link.rel = 'noopener noreferrer'
+      link.click()
+    } catch (downloadError) {
+      setError(downloadError.message)
+    }
+  }
+
+  return <section className="consultation-center" aria-label="Konsultasi dan pesan">
+    <aside className="consultation-inbox">
+      <header><div><span>{customer ? 'RIWAYAT KONSULTASI' : 'INBOX PELANGGAN'}</span><h2>{customer ? 'Percakapan' : 'Permintaan & pesan'}</h2></div>{customer && <button className="primary-button" onClick={() => { setSelectedId(''); setCreating(true) }}>Ajukan konsultasi</button>}</header>
+      {loading && <p className="consultation-state">Memuat percakapan...</p>}
+      {!loading && !conversations.length && <p className="consultation-state">{customer ? 'Belum ada konsultasi.' : 'Belum ada permintaan atau percakapan yang dapat diakses.'}</p>}
+      <div className="consultation-list">{conversations.map(conversation => <button key={conversation.id} className={`consultation-list-item ${selectedId === conversation.id ? 'active' : ''}`} onClick={() => void openConversation(conversation)}>
+        <span className="consultation-company">{conversation.company?.name || 'Perusahaan'}</span>
+        <strong>{conversation.subject}</strong>
+        <small>{conversation.request?.requester?.full_name || conversation.last_message_at && formatDate(conversation.last_message_at)}</small>
+        <span className={`status-badge ${conversation.request?.status === 'resolved' || conversation.request?.status === 'closed' ? 'paid' : 'in-progress'}`}>{statusLabels[conversation.request?.status] || 'Pesan'}</span>
+        {conversation.unread_count > 0 && <b className="consultation-unread">{conversation.unread_count}</b>}
+      </button>)}</div>
+      {!customer && isAdmin && <small className="consultation-unread-summary">{newRequestsCount} permintaan baru belum dibaca</small>}
+    </aside>
+
+    <div className="consultation-thread">
+      {creating && customer && <div className="consultation-form-panel">
+        <header><div><span>PERMINTAAN BARU</span><h2>Jadwalkan konsultasi</h2></div><button onClick={() => setCreating(false)} aria-label="Tutup formulir"><X size={18} /></button></header>
+        <form onSubmit={createRequest}>
+          <label>Subjek<input name="subject" required maxLength="200" placeholder="Contoh: Implementasi modul warehouse" /></label>
+          <label>Kategori<select name="category" required defaultValue="Implementasi"><option>Implementasi</option><option>Produk</option><option>Teknis</option><option>Billing</option><option>Lainnya</option></select></label>
+          <label>Jadwal yang diinginkan (opsional)<input name="preferred_schedule" type="datetime-local" /></label>
+          <label>Detail kebutuhan<textarea name="description" rows="5" required maxLength="10000" placeholder="Ceritakan kebutuhan atau pertanyaan Anda" /></label>
+          <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Mengirim...' : 'Kirim permintaan'}</button>
+        </form>
+      </div>}
+      {!creating && !selected && <div className="consultation-empty"><MessageCircle size={28} /><strong>{customer ? 'Pilih percakapan atau ajukan konsultasi' : 'Pilih permintaan dari inbox'}</strong><span>Riwayat pesan dan pembaruan status akan tampil di sini.</span></div>}
+      {!creating && selected && <>
+        <header className="consultation-thread-header"><div><span>{selected.company?.name || 'Perusahaan'}</span><h2>{selected.subject}</h2><small>{selected.request?.requester?.full_name || selected.request?.requester?.email || ''}{selected.request?.category ? ` · ${selected.request.category}` : ''}</small></div>
+          {selected.request && <div className="consultation-controls">
+            {!customer && <select aria-label="Status konsultasi" value={selected.request.status} onChange={event => void changeStatus(event.target.value)}>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>}
+            {isAdmin && <select aria-label="Petugas ditugaskan" value={selected.assigned_to} onChange={event => void changeAssignee(event.target.value)}>{staff.map(member => <option key={member.id} value={member.id}>{member.full_name} · {member.role.replaceAll('_', ' ')}</option>)}</select>}
+          </div>}
+        </header>
+        {selected.request && <div className="consultation-request-details"><p>{selected.request.description}</p><small>{selected.request.preferred_schedule ? `Jadwal diminta: ${formatDate(selected.request.preferred_schedule)}` : 'Tidak ada jadwal khusus'} · Prioritas {selected.request.priority}</small></div>}
+        <div className="consultation-messages" aria-live="polite">
+          {messagesLoading && <p className="consultation-state">Memuat pesan...</p>}
+          {!messagesLoading && !messages.length && <p className="consultation-state">Belum ada pesan di percakapan ini.</p>}
+          {messages.map(message => <article key={message.id} className={`message-bubble ${message.sender_id === profile.id ? 'own' : ''}`}>
+            <header><strong>{message.sender?.full_name || (message.sender_id === profile.id ? profile.full_name : 'Anggota percakapan')}</strong><time>{formatDate(message.created_at)}</time></header>
+            <p>{message.body}</p>
+            {!!message.attachments?.length && <div className="message-attachments">{message.attachments.map(attachment => <button key={attachment.id} onClick={() => void downloadAttachment(attachment)}><Download size={14} />{attachment.file_name} <small>{Math.ceil(attachment.size / 1024)} KB</small></button>)}</div>}
+          </article>)}
+        </div>
+        <form className="message-composer" onSubmit={send}>
+          <textarea value={body} onChange={event => setBody(event.target.value)} rows="2" maxLength="10000" placeholder="Tulis balasan..." aria-label="Tulis balasan" />
+          <div className="message-composer-actions"><label className="attachment-picker"><Paperclip size={16} />Lampirkan file<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setFiles(Array.from(event.target.files || []))} /></label>{files.length > 0 && <span>{files.map(file => file.name).join(', ')}</span>}<button className="primary-button" type="submit" disabled={submitting}><Send size={15} />{submitting ? 'Mengirim...' : 'Kirim'}</button></div>
+        </form>
+      </>}
+    </div>
+    {(error || notice) && <div className={`consultation-feedback ${error ? 'error' : 'success'}`} role={error ? 'alert' : 'status'}>{error || notice}<button onClick={() => { setError(''); setNotice('') }} aria-label="Tutup"><X size={14} /></button></div>}
+  </section>
+}

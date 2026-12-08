@@ -335,7 +335,7 @@ function Redirect({ to, navigate }) {
   return <LoadingPage />
 }
 
-function PortalDashboard({ navigate }) {
+function PortalDashboard({ navigate, search }) {
   const { user, profile, company, signOut } = useAuth()
   const [logoutError, setLogoutError] = useState('')
   const leave = async () => {
@@ -353,34 +353,43 @@ function PortalDashboard({ navigate }) {
       profile={{ ...profile, email: profile.email || user.email }}
       company={company}
       roleLabel={roleLabels[profile.role]}
+      search={search}
+      onNavigate={navigate}
       onSignOut={leave}
       logoutError={logoutError}
     />
   </Suspense>
 }
 
-function ProtectedPortal({ allowedRoles, navigate }) {
+function ProtectedPortal({ allowedRoles, navigate, search }) {
   const { user, profile, loading, isConfigured } = useAuth()
   if (loading) return <LoadingPage />
   if (!isConfigured || !user || !profile) return <Redirect to="/login" navigate={navigate} />
   if (!allowedRoles.includes(profile.role)) return <Redirect to={dashboardPath(profile.role)} navigate={navigate} />
-  return <PortalDashboard navigate={navigate} />
+  return <PortalDashboard navigate={navigate} search={search} />
 }
 
 function App() {
   const [path, setPath] = useState(() => normalizePath(window.location.pathname))
+  const [search, setSearch] = useState(() => window.location.search)
   const [notice, setNotice] = useState('')
   const navigate = useCallback((destination, { replace = false } = {}) => {
-    const nextPath = normalizePath(destination)
-    if (window.location.pathname !== nextPath) {
-      window.history[replace ? 'replaceState' : 'pushState']({}, '', nextPath)
+    const target = new URL(destination, window.location.origin)
+    const nextPath = normalizePath(target.pathname)
+    const nextUrl = `${nextPath}${target.search}${target.hash}`
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
+      window.history[replace ? 'replaceState' : 'pushState']({}, '', nextUrl)
     }
     setPath(nextPath)
+    setSearch(target.search)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
   useEffect(() => {
-    const syncPath = () => setPath(normalizePath(window.location.pathname))
+    const syncPath = () => {
+      setPath(normalizePath(window.location.pathname))
+      setSearch(window.location.search)
+    }
     window.addEventListener('popstate', syncPath)
     return () => window.removeEventListener('popstate', syncPath)
   }, [])
@@ -403,7 +412,7 @@ function App() {
     {publicRoute && <PublicWebsite path={path} navigate={navigate} openRequest={() => setNotice('Permintaan demo akan tersedia setelah modul konsultasi diintegrasikan.')} />}
     {path === '/login' && <LoginPage navigate={navigate} />}
     {path === '/reset-password' && <ResetPasswordPage navigate={navigate} />}
-    {portalRoute && <ProtectedPortal allowedRoles={portalRoles} navigate={navigate} />}
+    {portalRoute && <ProtectedPortal allowedRoles={portalRoles} navigate={navigate} search={search} />}
     {!publicRoute && !['/login', '/reset-password'].includes(path) && !portalRoute && <Redirect to="/" navigate={navigate} />}
     {notice && <div className="toast-message" role="status"><CircleCheck size={17} />{notice}<button onClick={() => setNotice('')} aria-label="Tutup notifikasi"><X size={15} /></button></div>}
   </>

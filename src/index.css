@@ -240,12 +240,93 @@ button { border: 0; }
 .account-details { display:grid;grid-template-columns:110px 1fr;gap:9px 14px;width:min(480px,100%);margin-top:5px;padding-top:16px;border-top:1px solid #edf1f5; }
 .account-details span { color:#8a96a8;font-size:10px; }
 .account-details strong { overflow-wrap:anywhere;color:#334861;font-size:11px; }
+.notification-menu { position:relative;display:flex;align-items:center; }
+.topbar-actions .notification-trigger { width:36px;height:36px;display:grid;place-items:center;border-radius:8px;color:#718096; }
+.topbar-actions .notification-trigger:hover { background:#f3f6fa;color:#245ec7; }
+.notification-count { position:absolute;top:-3px;right:-2px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 4px;border:2px solid #fff;border-radius:99px;background:#d84d4d;color:#fff;font-size:8px;font-weight:800; }
+.notification-popover { position:absolute;z-index:140;top:44px;right:-12px;width:min(360px,calc(100vw - 28px));max-height:430px;overflow:auto;border:1px solid #e4eaf1;border-radius:10px;background:#fff;box-shadow:0 18px 50px rgba(20,40,70,.2); }
+.notification-popover>header { height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid #edf1f5;color:#2d3d56;font-size:12px; }
+.notification-popover>header button { width:28px;height:28px;display:grid;place-items:center;border-radius:5px;background:#f5f7fa;color:#748198; }
+.notification-item { width:100%;display:grid;grid-template-columns:30px 1fr 7px;gap:8px;align-items:start;padding:12px;border-bottom:1px solid #f0f3f7;background:#fff;text-align:left; }
+.notification-item:hover,.notification-item.unread { background:#f7faff; }
+.notification-item-icon { width:28px;height:28px;display:grid;place-items:center;border-radius:7px;background:#edf3fb;color:#245ec7; }
+.notification-item>span:nth-child(2) { min-width:0;display:flex;flex-direction:column;gap:4px; }
+.notification-item strong { color:#35445d;font-size:10px; }.notification-item small { color:#7f8ba0;font-size:9px;line-height:1.45; }.notification-item time { color:#a0a9b7;font-size:8px; }
+.notification-item>i { width:6px;height:6px;margin-top:4px;border-radius:50%;background:#286ac0; }
+.notification-empty,.notification-error { margin:0;padding:16px;color:#8792a3;font-size:10px; }.notification-error { color:#a64242; }
+.consultation-center { min-height:590px;display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);position:relative;overflow:hidden;border:1px solid #e5eaf1;border-radius:10px;background:#fff; }
+.consultation-inbox { min-width:0;display:flex;flex-direction:column;border-right:1px solid #e9edf3;background:#fbfcfe; }
+.consultation-inbox>header { min-height:75px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid #e9edf3; }
+.consultation-inbox>header>div>span,.consultation-form-panel header span { color:#8390a3;font-size:8px;font-weight:850;letter-spacing:1.1px; }
+.consultation-inbox>header h2,.consultation-form-panel header h2 { margin:4px 0 0;color:#2b3d58;font-size:14px; }
+.consultation-inbox>header .primary-button { height:32px;padding:0 9px;font-size:9px;white-space:nowrap; }
+.consultation-list { min-height:0;overflow:auto; }
+.consultation-list-item { width:100%;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:13px 15px;border-bottom:1px solid #edf1f5;background:transparent;text-align:left; }
+.consultation-list-item:hover,.consultation-list-item.active { background:#edf4fc; }
+.consultation-list-item.active { box-shadow:inset 3px 0 #245ec7; }
+.consultation-company { color:#6480a2;font-size:8px;font-weight:800;letter-spacing:.4px; }
+.consultation-list-item strong { max-width:100%;overflow:hidden;color:#35445c;font-size:11px;text-overflow:ellipsis;white-space:nowrap; }
+.consultation-list-item small { color:#919bad;font-size:8px; }
+.consultation-list-item .status-badge { height:19px;font-size:7px; }
+.consultation-unread { position:absolute;right:13px;top:14px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px;border-radius:99px;background:#245ec7;color:#fff;font-size:8px; }
+.consultation-unread-summary { padding:10px 14px;color:#8a95a5;font-size:9px; }
+.consultation-thread { min-width:0;display:flex;flex-direction:column;position:relative; }
+.consultation-thread-header { min-height:78px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #edf1f5; }
+.consultation-thread-header>div:first-child { min-width:0;display:flex;flex-direction:column;gap:4px; }
+.consultation-thread-header>div:first-child>span { color:#7186a1;font-size:9px;font-weight:800; }
+.consultation-thread-header h2 { margin:0;color:#2a3d58;font-size:14px; }
+.consultation-thread-header small { color:#8b96a7;font-size:9px; }
+.consultation-controls { display:flex;gap:7px; }
+.consultation-controls select { max-width:175px;height:32px;padding:0 8px;border:1px solid #e1e7ef;border-radius:6px;background:#fff;color:#57657c;font-size:9px; }
+.consultation-request-details { padding:12px 18px;border-bottom:1px solid #edf1f5;background:#fbfcfe; }
+.consultation-request-details p { margin:0 0 6px;color:#5a687c;font-size:10px;line-height:1.55;white-space:pre-wrap; }
+.consultation-request-details small { color:#9aa3b1;font-size:8px; }
+.consultation-messages { min-height:220px;flex:1;display:flex;flex-direction:column;gap:12px;overflow:auto;padding:17px;background:#fff; }
+.message-bubble { width:fit-content;max-width:min(82%,620px);padding:10px 12px;border:1px solid #e8edf3;border-radius:9px 9px 9px 2px;background:#f7f9fc; }
+.message-bubble.own { align-self:flex-end;border-color:#dbe8f6;border-radius:9px 9px 2px 9px;background:#edf5ff; }
+.message-bubble header { display:flex;flex-wrap:wrap;align-items:center;gap:8px; }
+.message-bubble header strong { color:#40526d;font-size:9px; }.message-bubble time { color:#9aa4b3;font-size:8px; }
+.message-bubble p { margin:7px 0 0;color:#46556b;font-size:10px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere; }
+.message-attachments { display:flex;flex-direction:column;gap:5px;margin-top:8px; }
+.message-attachments button { display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid #dfe7f1;border-radius:5px;background:#fff;color:#315f9e;font-size:9px;text-align:left; }
+.message-attachments small { margin-left:auto;color:#8c97a8; }
+.message-composer { padding:12px 14px;border-top:1px solid #edf1f5;background:#fbfcfe; }
+.message-composer textarea { width:100%;min-height:54px;resize:vertical;padding:9px 10px;border:1px solid #dfe6ef;border-radius:7px;outline:0;background:#fff;color:#34445c;font-size:10px; }
+.message-composer textarea:focus,.consultation-form-panel input:focus,.consultation-form-panel textarea:focus,.consultation-form-panel select:focus { border-color:#5890d1;box-shadow:0 0 0 3px rgba(36,94,199,.1); }
+.message-composer-actions { display:flex;align-items:center;gap:10px;margin-top:8px; }
+.message-composer-actions>span { flex:1;overflow:hidden;color:#8792a3;font-size:8px;text-overflow:ellipsis;white-space:nowrap; }
+.message-composer-actions .primary-button { margin-left:auto;height:34px;padding:0 12px;font-size:10px; }
+.attachment-picker { position:relative;display:flex;align-items:center;gap:5px;color:#52729c;font-size:9px;font-weight:750;cursor:pointer; }
+.attachment-picker input { position:absolute;width:1px;height:1px;overflow:hidden;opacity:0; }
+.consultation-empty,.consultation-state { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#9aa4b3;font-size:10px;text-align:center; }
+.consultation-empty { flex:1;padding:26px; }.consultation-empty svg { color:#9baec6; }.consultation-empty strong { color:#5f6e84;font-size:12px; }.consultation-empty span { max-width:300px;line-height:1.5; }
+.consultation-state { min-height:65px;margin:0;padding:12px; }
+.consultation-form-panel { max-width:620px;margin:22px auto;padding:20px;border:1px solid #e5eaf1;border-radius:9px;background:#fff; }
+.consultation-form-panel>header { display:flex;align-items:center;justify-content:space-between;margin-bottom:16px; }
+.consultation-form-panel>header button { width:30px;height:30px;display:grid;place-items:center;border-radius:6px;background:#f4f7fb;color:#758096; }
+.consultation-form-panel form { display:flex;flex-direction:column;gap:12px; }
+.consultation-form-panel label { display:flex;flex-direction:column;gap:6px;color:#4b5870;font-size:10px;font-weight:750; }
+.consultation-form-panel input,.consultation-form-panel textarea,.consultation-form-panel select { min-height:37px;padding:8px 10px;border:1px solid #dfe6ef;border-radius:6px;outline:0;background:#fff;color:#27364e;font-size:10px; }
+.consultation-form-panel textarea { resize:vertical; }
+.consultation-form-panel .primary-button { align-self:flex-end;height:36px;font-size:10px; }
+.consultation-feedback { position:absolute;z-index:8;right:14px;bottom:14px;max-width:min(440px,calc(100% - 28px));display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #cfe6d9;border-radius:8px;background:#fff;color:#2e7550;box-shadow:0 8px 28px rgba(20,40,70,.12);font-size:10px; }
+.consultation-feedback.error { border-color:#f1d0d0;color:#a64242; }
+.consultation-feedback button { display:grid;place-items:center;padding:3px;background:transparent;color:inherit; }
+.sr-only { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
 
 @media (max-width: 760px) {
   .auth-card form { padding:18px 17px 10px; }
   .auth-message { margin-inline:17px; }
   .auth-links { padding-inline:17px; }
   .portal-sidebar nav button { max-width:100%; }
+  .consultation-center { min-height:650px;grid-template-columns:1fr;grid-template-rows:minmax(175px,34%) minmax(390px,1fr); }
+  .consultation-inbox { border-right:0;border-bottom:1px solid #e9edf3; }
+  .consultation-list { display:flex;overflow-x:auto; }
+  .consultation-list-item { min-width:190px;max-width:230px;border-right:1px solid #edf1f5;border-bottom:0; }
+  .consultation-thread-header { align-items:flex-start;flex-direction:column; }
+  .consultation-controls { width:100%; }
+  .consultation-controls select { flex:1;max-width:none; }
+  .notification-popover { right:-52px; }
 }
 
 .marketing-site { padding-top: 0; color: #23334d; }

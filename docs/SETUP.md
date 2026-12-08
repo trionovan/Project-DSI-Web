@@ -1,6 +1,6 @@
 # Supabase setup
 
-This session connects Supabase Auth and the core `companies`, `profiles`, and `audit_logs` schema. Business modules such as leads, proposals, invoices, projects, and tickets are not included yet.
+The app connects Supabase Auth, the core `companies`, `profiles`, and `audit_logs` schema, and customer consultations with private staff/customer messaging. Other business modules such as CRM leads, proposals, invoices, projects, and support tickets are not included yet.
 
 ## 1. Create a Supabase project
 
@@ -86,8 +86,19 @@ The provisioning script uses the service-role key locally and is never imported 
 7. For isolation checks, sign in as each customer and verify the profile can read only its own company. The customer business-data tables will be added in later sessions.
 8. Test an inactive profile by setting `profiles.is_active = false` in Supabase while signed out, then sign in. The app should end that session and deny portal access.
 
+## 9. Apply the consultation and messaging migration
+
+The core-auth migration in this project has already been applied. Do not edit or re-run it to add messaging.
+
+1. In Supabase SQL Editor, open a new query.
+2. Run the complete new file `supabase/migrations/202612080002_consultation_messaging.sql`.
+3. Confirm the `consultation_requests`, `conversations`, `conversation_participants`, `messages`, `message_attachments`, and `notifications` tables and their RLS policies exist.
+4. Confirm the private `attachments` Storage bucket has a 10 MB limit and accepts only PDF, JPG, and PNG.
+5. Confirm `messages`, `notifications`, `conversations`, and `consultation_requests` appear in the `supabase_realtime` publication.
+6. Follow [TEST_MESSAGING.md](./TEST_MESSAGING.md) to test customer requests, staff assignment, replies, attachments, persistence, unread markers, and cross-company isolation in two browsers.
+
 ## Current limitations
 
-- Live authentication, SQL execution, SMTP delivery, RLS behavior, account provisioning, and refresh-session checks were not run against a Supabase project in this session.
-- The front-end portal currently exposes only the authenticated account/company shell. Business records and operations are intentionally deferred.
+- Live authentication, SQL execution, SMTP delivery, RLS behavior, account provisioning, consultation messaging, Realtime, Storage uploads, and refresh-session checks must be verified against the connected Supabase project.
+- Consultation and customer/admin messaging are backed by Supabase after applying the new migration. CRM, proposals, invoices, projects, tickets, and reporting still use temporary in-memory demo content and are not persistent.
 - The service-role script should only be run by an administrator on a trusted local machine with `.env` excluded from version control.
