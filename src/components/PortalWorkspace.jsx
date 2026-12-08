@@ -85,6 +85,29 @@ function getInitials(value) {
   return parts.slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'U'
 }
 
+function usePortalDrawer() {
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const previousOverflow = document.body.style.overflow
+    const previousRootOverflow = document.documentElement.style.overflow
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.documentElement.style.overflow = previousRootOverflow
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [open])
+
+  return [open, setOpen]
+}
+
 function Logo({ inverse = false }) {
   return <div className={`brand ${inverse ? 'brand-inverse' : ''}`} aria-label="esikatERP by DSI"><div className="brand-mark"><span /></div><div><strong>esikat<span>ERP</span></strong><small>by DSI</small></div></div>
 }
@@ -190,6 +213,7 @@ function usePortalSection(path, search, role, defaultSection, onNavigate) {
 
 function CustomerPortal({ businessData, businessLoading, businessError, approvalBusyId, onRetry, company, roleLabel, onUploadProof, onPaymentReview, onProofDownload, onApprovalDecision, leave, displayName, initials, profile, onNavigate, path, search }) {
   const [active, setActive, conversationId] = usePortalSection(path, search, profile.role, 'Beranda', onNavigate)
+  const [sidebarOpen, setSidebarOpen] = usePortalDrawer()
   const companyName = company?.name || 'Perusahaan belum terhubung'
   const companyInvoices = businessData.invoices
   const companyProjects = businessData.projects
@@ -204,9 +228,10 @@ function CustomerPortal({ businessData, businessLoading, businessError, approval
 
   return (
     <div className="portal-layout customer">
-      <aside className="portal-sidebar"><Logo /><nav>{nav.map(([Icon, label]) => <button key={label} className={active === label ? 'active' : ''} onClick={() => setActive(label)}><Icon size={18} /><span>{label}</span></button>)}</nav><div className="sidebar-account"><div className="avatar">{initials}</div><div><strong>{companyName}</strong><span>{displayName} · {roleLabel}</span></div><ChevronDown size={15} aria-label="Perusahaan aktif" /></div></aside>
+      {sidebarOpen && <button className="portal-drawer-overlay" type="button" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)} />}
+      <aside id="portal-navigation" className={`portal-sidebar ${sidebarOpen ? 'open' : ''}`}><Logo /><button className="portal-drawer-close" type="button" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)}><X size={20} /></button><nav>{nav.map(([Icon, label]) => <button key={label} className={active === label ? 'active' : ''} onClick={() => { setActive(label); setSidebarOpen(false) }}><Icon size={18} /><span>{label}</span></button>)}</nav><div className="sidebar-account"><div className="avatar">{initials}</div><div><strong>{companyName}</strong><span>{displayName} · {roleLabel}</span></div><ChevronDown size={15} aria-label="Perusahaan aktif" /><button className="mobile-drawer-logout" onClick={leave} aria-label="Keluar"><LogOut size={18} /></button></div></aside>
       <main className="portal-main">
-        <header className="portal-topbar"><button className="mobile-menu" aria-label="Menu"><Menu size={20} /></button><div className="breadcrumb">Customer Portal <ChevronRight size={14} /><strong>{active}</strong></div><div className="topbar-actions"><button aria-label="Cari"><Search size={18} /></button><NotificationBell profileId={profile.id} onNavigate={onNavigate} /><div className="top-avatar">{initials}</div><button onClick={leave} aria-label="Keluar"><LogOut size={18} /></button></div></header>
+        <header className="portal-topbar"><button className="mobile-menu" type="button" aria-label={sidebarOpen ? 'Tutup menu' : 'Buka menu'} aria-expanded={sidebarOpen} aria-controls="portal-navigation" onClick={() => setSidebarOpen(value => !value)}>{sidebarOpen ? <X size={20} /> : <Menu size={20} />}</button><div className="breadcrumb">Customer Portal <ChevronRight size={14} /><strong>{active}</strong></div><div className="topbar-actions"><button aria-label="Cari"><Search size={18} /></button><NotificationBell profileId={profile.id} onNavigate={onNavigate} /><div className="top-avatar">{initials}</div><button onClick={leave} aria-label="Keluar"><LogOut size={18} /></button></div></header>
         <div className="portal-content">
           <div className="page-heading"><div><p>PORTAL PELANGGAN · {companyName.toUpperCase()}</p><h1>{active === 'Beranda' ? <>Selamat datang kembali, <span>{displayName}</span></> : active}</h1></div></div>
           <BusinessLoadState loading={businessLoading} error={businessError} onRetry={onRetry} />
@@ -232,7 +257,9 @@ function CustomerPortal({ businessData, businessLoading, businessError, approval
 
 function EmployeePortal({ businessData, businessLoading, businessError, paymentBusy, onRetry, company, roleLabel, displayName, initials, profile, unreadConsultationCount, setUnreadConsultationCount, onCreateProject, onCreateInvoice, onManageProject, onPaymentReview, onProofDownload, leave, onNavigate, path, search }) {
   const [active, navigateToSection, conversationId] = usePortalSection(path, search, profile.role, 'Dashboard', onNavigate)
+  const [sidebarOpen, setSidebarOpen] = usePortalDrawer()
   const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState('all')
   const [sortOrder, setSortOrder] = useState('asc')
   const [page, setPage] = useState(1)
@@ -319,9 +346,10 @@ function EmployeePortal({ businessData, businessLoading, businessError, paymentB
 
   return (
     <div className="portal-layout employee">
-      <aside className="portal-sidebar employee-sidebar"><Logo inverse /><div className="sidebar-section">WORKSPACE</div><nav>{nav.map(([Icon, label]) => <button key={label} className={active === label ? 'active' : ''} onClick={() => setActive(label)}><Icon size={18} /><span>{label}</span></button>)}</nav><div className="sidebar-account dark"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleLabel} · {company?.name || 'DSI'}</span></div><button onClick={leave} aria-label="Keluar"><LogOut size={16} /></button></div></aside>
+      {sidebarOpen && <button className="portal-drawer-overlay" type="button" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)} />}
+      <aside id="portal-navigation" className={`portal-sidebar employee-sidebar ${sidebarOpen ? 'open' : ''}`}><Logo inverse /><button className="portal-drawer-close" type="button" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)}><X size={20} /></button><div className="sidebar-section">WORKSPACE</div><nav>{nav.map(([Icon, label]) => <button key={label} className={active === label ? 'active' : ''} onClick={() => { setActive(label); setSidebarOpen(false) }}><Icon size={18} /><span>{label}</span></button>)}</nav><div className="sidebar-account dark"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleLabel} · {company?.name || 'DSI'}</span></div><button onClick={leave} aria-label="Keluar"><LogOut size={16} /></button></div></aside>
       <main className="portal-main">
-        <header className="portal-topbar employee-topbar"><label className="global-search"><Search size={17} /><input aria-label="Cari data" placeholder="Cari perusahaan, proyek, invoice..." value={query} onChange={onSearch} /><kbd>Ctrl K</kbd></label><div className="topbar-actions"><NotificationBell profileId={profile.id} onNavigate={onNavigate} onUnreadConsultationChange={setUnreadConsultationCount} /><div className="top-avatar navy">{initials}</div><button onClick={leave} aria-label="Keluar"><LogOut size={18} /></button></div></header>
+        <header className="portal-topbar employee-topbar"><button className="mobile-menu" type="button" aria-label={sidebarOpen ? 'Tutup menu' : 'Buka menu'} aria-expanded={sidebarOpen} aria-controls="portal-navigation" onClick={() => setSidebarOpen(value => !value)}>{sidebarOpen ? <X size={20} /> : <Menu size={20} />}</button><button className="mobile-search-trigger" type="button" aria-label={searchOpen ? 'Tutup pencarian' : 'Buka pencarian'} aria-expanded={searchOpen} aria-controls="workspace-search" onClick={() => setSearchOpen(value => !value)}>{searchOpen ? <X size={18} /> : <Search size={18} />}</button><label className={`global-search ${searchOpen ? 'mobile-search-open' : ''}`}><Search size={17} /><input id="workspace-search" aria-label="Cari data" placeholder="Cari perusahaan, proyek, invoice..." value={query} onChange={onSearch} onKeyDown={event => { if (event.key === 'Escape') setSearchOpen(false) }} /><kbd>Ctrl K</kbd></label><div className="topbar-actions"><NotificationBell profileId={profile.id} onNavigate={onNavigate} onUnreadConsultationChange={setUnreadConsultationCount} /><div className="top-avatar navy">{initials}</div><button onClick={leave} aria-label="Keluar"><LogOut size={18} /></button></div></header>
         <div className="portal-content employee-content">
           <div className="page-heading"><div><p>{active === 'Dashboard' ? `${roleLabel.toUpperCase()} · DASHBOARD` : `WORKSPACE · ${active.toUpperCase()}`}</p><h1>{active === 'Dashboard' ? 'Ringkasan Bisnis' : active}</h1></div><div className="heading-actions">{active === 'Proyek' && canCreateProject && <button className="primary-button" onClick={onCreateProject}><Plus size={15} />Buat proyek</button>}{active === 'Finance' && canCreateInvoice && <button className="primary-button" onClick={onCreateInvoice}><Plus size={15} />Buat invoice</button>}</div></div>
           <BusinessLoadState loading={businessLoading} error={businessError} onRetry={onRetry} />

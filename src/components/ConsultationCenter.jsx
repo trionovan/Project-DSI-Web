@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Bell, Download, MessageCircle, Paperclip, Send, X } from 'lucide-react'
+import { ArrowLeft, Bell, Download, MessageCircle, Paperclip, Send, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import {
   assignConsultation,
@@ -167,6 +167,7 @@ export default function ConsultationCenter({ profile, role, search = '', convers
   const [loadedConversationId, setLoadedConversationId] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [mobileView, setMobileView] = useState(initialConversationId || initialRequestId ? 'detail' : 'list')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [body, setBody] = useState('')
@@ -235,6 +236,7 @@ export default function ConsultationCenter({ profile, role, search = '', convers
   }, [profile.id, refreshConversations])
 
   const openConversation = async conversation => {
+    setMobileView('detail')
     setError('')
     setMessages([])
     setLoadedConversationId('')
@@ -248,6 +250,12 @@ export default function ConsultationCenter({ profile, role, search = '', convers
     } catch (openError) {
       setError(openError.message)
     }
+  }
+
+  const returnToInbox = () => {
+    setMobileView('list')
+    setCreating(false)
+    onNavigate?.(portalPagePath(role, 'Konsultasi'))
   }
 
   const refreshMessages = useCallback(async conversationId => {
@@ -379,9 +387,11 @@ export default function ConsultationCenter({ profile, role, search = '', convers
     }
   }
 
-  return <section className="consultation-center" aria-label="Konsultasi dan pesan">
+  const activeMobileView = initialConversationId || initialRequestId ? 'detail' : mobileView
+
+  return <section className={`consultation-center mobile-${activeMobileView} ${creating ? 'creating' : ''}`} aria-label="Konsultasi dan pesan">
     <aside className="consultation-inbox">
-      <header><div><span>{customer ? 'RIWAYAT KONSULTASI' : 'INBOX PELANGGAN'}</span><h2>{customer ? 'Percakapan' : 'Permintaan & pesan'}</h2></div>{customer && <button className="primary-button" onClick={() => { setCreating(true); onNavigate?.(portalPagePath(role, 'Konsultasi')) }}>Ajukan konsultasi</button>}</header>
+      <header><div><span>{customer ? 'RIWAYAT KONSULTASI' : 'INBOX PELANGGAN'}</span><h2>{customer ? 'Percakapan' : 'Permintaan & pesan'}</h2></div>{customer && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate?.(portalPagePath(role, 'Konsultasi')) }}>Ajukan konsultasi</button>}</header>
       {loading && <p className="consultation-state">Memuat percakapan...</p>}
       {!loading && !conversations.length && <p className="consultation-state">{customer ? 'Belum ada konsultasi.' : 'Belum ada permintaan atau percakapan yang dapat diakses.'}</p>}
       <div className="consultation-list">{conversations.map(conversation => <button key={conversation.id} className={`consultation-list-item ${selectedId === conversation.id ? 'active' : ''}`} onClick={() => void openConversation(conversation)}>
@@ -395,8 +405,9 @@ export default function ConsultationCenter({ profile, role, search = '', convers
     </aside>
 
     <div className="consultation-thread">
+      <button className="mobile-chat-back" type="button" onClick={returnToInbox}><ArrowLeft size={16} />Kembali ke daftar</button>
       {creating && customer && <div className="consultation-form-panel">
-        <header><div><span>PERMINTAAN BARU</span><h2>Jadwalkan konsultasi</h2></div><button onClick={() => setCreating(false)} aria-label="Tutup formulir"><X size={18} /></button></header>
+        <header><div><span>PERMINTAAN BARU</span><h2>Jadwalkan konsultasi</h2></div><button onClick={returnToInbox} aria-label="Tutup formulir"><X size={18} /></button></header>
         <form onSubmit={createRequest}>
           <label>Subjek<input name="subject" required maxLength="200" placeholder="Contoh: Implementasi modul warehouse" /></label>
           <label>Kategori<select name="category" required defaultValue="Implementasi"><option>Implementasi</option><option>Produk</option><option>Teknis</option><option>Billing</option><option>Lainnya</option></select></label>

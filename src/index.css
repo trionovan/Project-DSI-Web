@@ -961,3 +961,157 @@ button { border: 0; }
   .home-hero { min-height: 570px; padding: 105px 22px 92px; }
   .hero-trust { bottom: 40px; }
 }
+
+.portal-drawer-overlay,
+.portal-drawer-close,
+.mobile-drawer-logout,
+.mobile-search-trigger,
+.mobile-chat-back { display: none; }
+
+@media (max-width: 760px) {
+  .portal-layout { min-width: 0; grid-template-columns: minmax(0,1fr); }
+  .portal-main { grid-column: 1; width: 100%; min-width: 0; }
+  .portal-sidebar {
+    position: fixed;
+    z-index: 51;
+    inset: 0 auto 0 0;
+    width: min(300px,calc(100vw - 56px));
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    padding: 25px 16px calc(14px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-105%);
+    transition: transform .24s ease;
+    box-shadow: 12px 0 32px rgba(11,28,51,.18);
+  }
+  .portal-sidebar.open { transform: translateX(0); }
+  .portal-sidebar nav { flex: 1; min-height: 0; overflow-y: auto; }
+  .portal-sidebar .sidebar-account { flex-shrink: 0; }
+  .portal-drawer-overlay {
+    position: fixed;
+    z-index: 50;
+    inset: 0;
+    display: block;
+    background: rgba(11,22,38,.56);
+  }
+  .portal-drawer-close {
+    position: absolute;
+    top: 17px;
+    right: 12px;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: rgba(127,145,167,.12);
+    color: #53647b;
+  }
+  .employee-sidebar .portal-drawer-close { background: rgba(255,255,255,.1); color: #e6eef7; }
+  .mobile-drawer-logout {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    flex: 0 0 36px;
+    place-items: center;
+    border-radius: 7px;
+    background: #faeeee;
+    color: #bb4c4c;
+  }
+  .portal-topbar { min-width: 0; gap: 8px; padding-inline: 16px; }
+  .portal-topbar .mobile-menu {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    flex: 0 0 44px;
+    place-items: center;
+    border: 1px solid #e4eaf2;
+    border-radius: 9px;
+    background: #fff;
+    color: #334e6b;
+  }
+  .topbar-actions { flex: 0 0 auto; gap: 3px; margin-left: auto; }
+  .topbar-actions>button,.topbar-actions .notification-trigger { width: 44px; height: 44px; }
+  .portal-content { width: 100%; min-width: 0; padding: 20px 16px 90px; }
+  .page-heading { min-width: 0; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+  .page-heading>div { min-width: 0; }
+  .page-heading h1 { overflow-wrap: anywhere; }
+  .customer-kpis,.employee-kpis,.customer-grid,.employee-grid { width: 100%; min-width: 0; }
+  .customer-kpis article,.employee-kpis article,.panel,.dashboard-welcome { min-width: 0; max-width: 100%; }
+  .customer-grid,.employee-grid { grid-template-columns: minmax(0,1fr); }
+  .employee-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .employee-kpis article { height: auto; min-height: 116px; padding: 12px; }
+  .employee-kpis article strong { font-size: 18px; overflow-wrap: anywhere; }
+  .employee-topbar { position: relative; justify-content: space-between; }
+  .employee-topbar .mobile-search-trigger {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    flex: 0 0 40px;
+    place-items: center;
+    border-radius: 8px;
+    background: transparent;
+    color: #68778c;
+  }
+  .employee-topbar .global-search { display: none; }
+  .employee-topbar .global-search.mobile-search-open {
+    position: absolute;
+    z-index: 4;
+    left: 58px;
+    right: 146px;
+    width: auto;
+    top: 13px;
+    height: 34px;
+    display: flex;
+    padding: 0 9px 0 42px;
+    background: #fff;
+    box-shadow: 0 4px 12px rgba(25,46,74,.12);
+  }
+  .employee-topbar .global-search.mobile-search-open>svg,
+  .employee-topbar .global-search.mobile-search-open kbd { display: none; }
+  .employee-topbar .mobile-search-trigger[aria-expanded="true"] { position: absolute; z-index: 5; top: 10px; left: 58px; background: #fff; }
+  .timeline { height: auto; display: flex; flex-direction: column; gap: 0; margin: 0 18px; padding: 14px 0; }
+  .timeline>div { min-height: 42px; flex: 0 0 auto; display: grid; grid-template-columns: 21px minmax(0,1fr); align-items: center; gap: 10px; }
+  .timeline>div:before { top: 21px; right: auto; bottom: -10px; left: 9px; width: 2px; height: auto; }
+  .timeline span { min-width: 0; margin: 0; font-size: 11px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+  .timeline>div:last-child:before { display: none; }
+  .mobile-chat-back {
+    min-height: 38px;
+    align-items: center;
+    align-self: flex-start;
+    gap: 7px;
+    margin: 8px 12px;
+    padding: 0 10px;
+    border-radius: 7px;
+    background: #f0f5fb;
+    color: #315d8c;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .consultation-center,.support-center { display: block; min-width: 0; min-height: 0; }
+  .consultation-center.mobile-list .consultation-thread,
+  .support-center.mobile-list .support-thread { display: none; }
+  .consultation-center.mobile-detail .consultation-inbox,
+  .support-center.mobile-detail .support-inbox { display: none; }
+  .consultation-center.mobile-list .consultation-inbox { max-height: calc(100dvh - 210px); }
+  .consultation-center.mobile-list .consultation-list { max-height: calc(100dvh - 330px); overflow: auto; }
+  .support-center.mobile-list .support-inbox { max-height: calc(100dvh - 210px); display: flex; flex-direction: column; }
+  .support-center.mobile-list .support-ticket-list { max-height: calc(100dvh - 330px); }
+  .consultation-center.mobile-detail,.support-center.mobile-detail {
+    height: calc(100dvh - 250px);
+    min-height: 420px;
+    max-height: 700px;
+  }
+  .consultation-center.mobile-detail .consultation-thread,
+  .support-center.mobile-detail .support-thread { height: 100%; min-height: 0; overflow: hidden; }
+  .consultation-center .mobile-chat-back,
+  .support-center .mobile-chat-back { display: flex; flex: 0 0 auto; }
+  .consultation-messages,.support-messages { min-height: 0; flex: 1 1 auto; max-height: none; overscroll-behavior: contain; }
+  .message-composer,.support-composer { flex: 0 0 auto; padding: 10px 12px; }
+  .message-composer-actions,.support-composer-actions { flex-wrap: wrap; justify-content: space-between; }
+  .consultation-center.mobile-detail.creating,
+  .support-center.mobile-detail.creating { height: auto; min-height: 0; max-height: none; }
+  .consultation-center.mobile-detail.creating .consultation-thread,
+  .support-center.mobile-detail.creating .support-thread { height: auto; min-height: 0; overflow: visible; }
+}

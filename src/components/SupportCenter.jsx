@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, MessageCircle, Paperclip, Plus, Send, X } from 'lucide-react'
+import { ArrowLeft, Download, MessageCircle, Paperclip, Plus, Send, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { portalPagePath } from '../utils/portalRoutes'
 import {
@@ -50,6 +50,7 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', onNavi
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [mobileView, setMobileView] = useState(selectedTicketId ? 'detail' : 'list')
   const [body, setBody] = useState('')
   const [files, setFiles] = useState([])
   const [internalNote, setInternalNote] = useState(false)
@@ -129,8 +130,15 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', onNavi
   }, [profile.id, refresh, selectedTicketId])
 
   const openTicket = ticket => {
+    setMobileView('detail')
     setCreating(false)
     onNavigate(`${portalPagePath(role, 'Support')}?ticket=${encodeURIComponent(ticket.id)}`)
+  }
+
+  const returnToInbox = () => {
+    setMobileView('list')
+    setCreating(false)
+    onNavigate(portalPagePath(role, 'Support'))
   }
 
   const createTicket = async event => {
@@ -249,10 +257,12 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', onNavi
     || (role === 'technical_support' && selected.assigned_to === profile.id)
   ))
 
-  return <section className="support-center" aria-label="Tiket support">
+  const activeMobileView = selectedTicketId ? 'detail' : mobileView
+
+  return <section className={`support-center mobile-${activeMobileView} ${creating ? 'creating' : ''}`} aria-label="Tiket support">
     {error && <div className="support-retry" role="alert"><span>{error}</span><button className="table-action" onClick={() => void retryLoad()}>Muat ulang</button></div>}
     <aside className="support-inbox panel">
-      <header><div><span>{customer ? 'RIWAYAT DUKUNGAN' : 'SUPPORT & SLA'}</span><h2>{customer ? 'Tiket saya' : 'Tiket ditugaskan'}</h2></div>{canCreate && <button className="primary-button" onClick={() => { setCreating(true); onNavigate(portalPagePath(role, 'Support')) }}><Plus size={14} />Buat tiket</button>}</header>
+      <header><div><span>{customer ? 'RIWAYAT DUKUNGAN' : 'SUPPORT & SLA'}</span><h2>{customer ? 'Tiket saya' : 'Tiket ditugaskan'}</h2></div>{canCreate && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate(portalPagePath(role, 'Support')) }}><Plus size={14} />Buat tiket</button>}</header>
       {loading && <p className="support-state">Memuat tiket...</p>}
       {!loading && !tickets.length && <p className="support-state">{customer ? 'Belum ada tiket support.' : 'Tidak ada tiket yang dapat diakses akun ini.'}</p>}
       <div className="support-ticket-list">{tickets.map(ticket => <button key={ticket.id} className={`support-ticket-item ${selectedTicketId === ticket.id ? 'active' : ''}`} onClick={() => openTicket(ticket)}>
@@ -264,8 +274,9 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', onNavi
     </aside>
 
     <div className="support-thread panel">
+      <button className="mobile-chat-back" type="button" onClick={returnToInbox}><ArrowLeft size={16} />Kembali ke daftar</button>
       {creating && customer && <div className="support-create">
-        <header><div><span>PERMINTAAN BARU</span><h2>Buat tiket support</h2></div><button onClick={() => setCreating(false)} aria-label="Tutup form"><X size={17} /></button></header>
+        <header><div><span>PERMINTAAN BARU</span><h2>Buat tiket support</h2></div><button onClick={returnToInbox} aria-label="Tutup form"><X size={17} /></button></header>
         <form onSubmit={createTicket}>
           <label>Subjek<input name="subject" required maxLength="200" autoFocus /></label>
           <div className="form-row"><label>Kategori<select name="category"><option>Warehouse</option><option>Reports</option><option>Production</option><option>Customs</option><option>Other</option></select></label><label>Prioritas<select name="priority"><option value="normal">Normal</option><option value="high">Tinggi</option><option value="urgent">Urgent</option><option value="low">Rendah</option></select></label></div>
