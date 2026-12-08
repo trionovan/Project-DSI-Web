@@ -126,27 +126,58 @@ export async function sendMessage({ conversation, senderId, body, files }) {
 
   const uploaded = []
   try {
+    try {
+      await joinConversation(conversation.id)
+    } catch (error) {
+      console.error('Gagal menyiapkan participant konsultasi sebelum pengiriman pesan.', {
+        step: 'public.join_conversation RPC',
+        conversationId: conversation.id,
+        error,
+      })
+      throw new Error(`Pengiriman dihentikan pada public.join_conversation RPC: ${error.message}`)
+    }
+
     for (const file of files) {
       const safeName = file.name.replace(/[^\w.-]+/g, '_').slice(-120) || 'attachment'
       const storagePath = `${conversation.company_id}/${conversation.id}/${crypto.randomUUID()}-${safeName}`
-      const { error } = await client.storage.from(attachmentBucket).upload(storagePath, file, {
-        contentType: file.type,
-        upsert: false,
-      })
-      if (error) throw error
+      try {
+        const { error } = await client.storage.from(attachmentBucket).upload(storagePath, file, {
+          contentType: file.type,
+          upsert: false,
+        })
+        if (error) throw error
+      } catch (error) {
+        console.error('Gagal mengunggah lampiran ke storage.objects.', {
+          step: 'storage.objects INSERT',
+          storagePath,
+          error,
+        })
+        throw new Error(`Upload lampiran gagal pada storage.objects INSERT (${file.name}): ${error.message}`)
+      }
       uploaded.push({ file, storagePath })
     }
 
-    const { data: message, error: messageError } = await client
-      .from('messages')
-      .insert({
-        conversation_id: conversation.id,
-        sender_id: senderId,
-        body: normalizedBody || `Lampiran: ${files.map(file => file.name).join(', ')}`,
+    let message
+    try {
+      const { data, error } = await client
+        .from('messages')
+        .insert({
+          conversation_id: conversation.id,
+          sender_id: senderId,
+          body: normalizedBody || `Lampiran: ${files.map(file => file.name).join(', ')}`,
+        })
+        .select('id')
+        .single()
+      if (error) throw error
+      message = data
+    } catch (error) {
+      console.error('Gagal menyimpan pesan ke public.messages.', {
+        step: 'public.messages INSERT',
+        conversationId: conversation.id,
+        error,
       })
-      .select('id')
-      .single()
-    if (messageError) throw messageError
+      throw new Error(`Pesan gagal disimpan pada public.messages INSERT: ${error.message}`)
+    }
 
     if (uploaded.length) {
       const { error: attachmentError } = await client.from('message_attachments').insert(uploaded.map(({ file, storagePath }) => ({
@@ -157,6 +188,12 @@ export async function sendMessage({ conversation, senderId, body, files }) {
         size: file.size,
       })))
       if (attachmentError) {
+        console.error('Pesan terkirim, tetapi metadata lampiran gagal disimpan.', {
+          step: 'public.message_attachments INSERT',
+          messageId: message.id,
+          storagePaths: uploaded.map(item => item.storagePath),
+          error: attachmentError,
+        })
         throw new Error(`Pesan sudah terkirim, tetapi metadata lampiran gagal disimpan: ${attachmentError.message}`)
       }
     }
@@ -206,5 +243,14 @@ export async function markNotificationRead(notificationId) {
     .from('notifications')
     .update({ is_read: true })
     .eq('id', notificationId)
+  if (error) throw error
+}
+
+export async function markAllNotificationsRead(profileId) {
+  const { error } = await getClient()
+    .from('notifications')
+    .update({ is_read: true })
+    .eq('profile_id', profileId)
+    .eq('is_read', false)
   if (error) throw error
 }

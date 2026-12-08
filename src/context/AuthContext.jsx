@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [authError, setAuthError] = useState('')
   const preservedSignOutError = useRef('')
+  const observedUserId = useRef(null)
 
   const loadSession = useCallback(async (session, isActive) => {
     if (!isActive()) return
@@ -82,7 +83,12 @@ export function AuthProvider({ children }) {
     let active = true
     let revision = 0
     const isCurrent = currentRevision => () => active && currentRevision === revision
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user?.id ?? null
+      const sameUser = nextUserId !== null && nextUserId === observedUserId.current
+      if (sameUser && (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')) return
+
+      observedUserId.current = nextUserId
       revision += 1
       const currentRevision = revision
       setTimeout(() => {

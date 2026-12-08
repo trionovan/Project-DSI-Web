@@ -9,12 +9,14 @@ import {
   listConversations,
   listMessages,
   listNotifications,
+  markAllNotificationsRead,
   markConversationRead,
   markNotificationRead,
   sendMessage,
   submitConsultation,
   updateConsultationStatus,
 } from '../services/messagingService'
+import { portalPagePath } from '../utils/portalRoutes'
 
 const statusLabels = {
   new: 'Baru',
@@ -28,12 +30,27 @@ function formatDate(value) {
   return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
+function formatRelativeTime(value) {
+  const elapsedSeconds = Math.round((new Date(value).getTime() - Date.now()) / 1000)
+  if (Math.abs(elapsedSeconds) < 60) return 'Baru saja'
+
+  const units = [
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+  ]
+  const [unit, secondsPerUnit] = units.find(([, seconds]) => Math.abs(elapsedSeconds) >= seconds)
+  const amount = Math.round(elapsedSeconds / secondsPerUnit)
+  return new Intl.RelativeTimeFormat('id-ID', { numeric: 'auto' }).format(amount, unit)
+}
+
 export function NotificationBell({ profileId, onNavigate, onUnreadConsultationChange }) {
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [unreadConsultations, setUnreadConsultations] = useState(0)
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
+  const [markingAll, setMarkingAll] = useState(false)
 
   const applyNotifications = useCallback(result => {
     setNotifications(result.notifications)
@@ -102,17 +119,34 @@ export function NotificationBell({ profileId, onNavigate, onUnreadConsultationCh
     onNavigate(notification.link)
   }
 
+  const markAllRead = async () => {
+    setMarkingAll(true)
+    setError('')
+    try {
+      await markAllNotificationsRead(profileId)
+      setNotifications(current => current.map(notification => ({ ...notification, is_read: true })))
+      setUnreadCount(0)
+      setUnreadConsultations(0)
+      onUnreadConsultationChange?.(0)
+    } catch (updateError) {
+      setError(updateError.message)
+    } finally {
+      setMarkingAll(false)
+    }
+  }
+
   return <div className="notification-menu">
     <button className="notification-trigger" aria-label={`Notifikasi, ${unreadCount} belum dibaca`} aria-expanded={open} onClick={() => setOpen(current => !current)}>
       <Bell size={18} />{unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
     </button>
     {open && <section className="notification-popover" aria-label="Notifikasi">
-      <header><strong>Notifikasi</strong><button onClick={() => setOpen(false)} aria-label="Tutup notifikasi"><X size={15} /></button></header>
+      <header><div><strong>Notifikasi</strong>{unreadCount > 0 && <button className="notification-mark-all" onClick={() => void markAllRead()} disabled={markingAll}>{markingAll ? 'Menyimpan...' : 'Tandai semua dibaca'}</button>}</div><button onClick={() => setOpen(false)} aria-label="Tutup notifikasi"><X size={15} /></button></header>
       {error && <p className="notification-error" role="alert">{error}</p>}
       {!notifications.length && !error && <p className="notification-empty">Belum ada notifikasi.</p>}
       <div>{notifications.map(notification => <button key={notification.id} className={`notification-item ${notification.is_read ? '' : 'unread'}`} onClick={() => void openNotification(notification)}>
         <span className="notification-item-icon"><MessageCircle size={16} /></span>
-        <span><strong>{notification.title}</strong><small>{notification.body}</small><time>{formatDate(notification.created_at)}</time></span>
+        <span className="notification-item-copy"><strong>{notification.title}</strong><small>{notification.body}</small></span>
+        <time>{formatRelativeTime(notification.created_at)}</time>
         {!notification.is_read && <i aria-label="Belum dibaca" />}
       </button>)}</div>
     </section>}
@@ -120,15 +154,14 @@ export function NotificationBell({ profileId, onNavigate, onUnreadConsultationCh
   </div>
 }
 
-export default function ConsultationCenter({ profile, role, search = '' }) {
+export default function ConsultationCenter({ profile, role, search = '', conversationId = '', onNavigate }) {
   const customer = role === 'customer'
   const isAdmin = role === 'admin' || role === 'super_admin'
   const initialParams = useMemo(() => new URLSearchParams(search), [search])
-  const initialConversationId = initialParams.get('conversation')
+  const initialConversationId = conversationId || initialParams.get('conversation')
   const initialRequestId = initialParams.get('request')
   const [conversations, setConversations] = useState([])
   const [staff, setStaff] = useState([])
-  const [selectedId, setSelectedId] = useState('')
   const [messages, setMessages] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadedConversationId, setLoadedConversationId] = useState('')
@@ -138,9 +171,14 @@ export default function ConsultationCenter({ profile, role, search = '' }) {
   const [notice, setNotice] = useState('')
   const [body, setBody] = useState('')
   const [files, setFiles] = useState([])
+  const selected = useMemo(() => conversations.find(conversation =>
+    conversation.id === initialConversationId
+    || conversation.consultation_request_id === initialConversationId
+    || conversation.consultation_request_id === initialRequestId,
+  ), [conversations, initialConversationId, initialRequestId])
+  const selectedId = selected?.id || ''
   const messagesLoading = Boolean(selectedId && loadedConversationId !== selectedId)
-  const selected = conversations.find(conversation => conversation.id === selectedId)
-  const newRequestsCount = useMemo(() => conversations.filter(conversation => conversation.request?.status === 'new' && conversation.unread_count > 0).length, [conversations])
+  const newRequestsCount = useMemo(() => conversations.filter(conversation => conversation.request?.status === 'new').length, [conversations])
 
   const refreshConversations = useCallback(async () => {
     const result = await listConversations(profile.id)
@@ -154,17 +192,12 @@ export default function ConsultationCenter({ profile, role, search = '' }) {
       setLoading(true)
       setError('')
       try {
-        const [result, staffList] = await Promise.all([
+        const [, staffList] = await Promise.all([
           refreshConversations(),
           isAdmin ? listAssignableStaff() : Promise.resolve([]),
         ])
         if (!active) return
         setStaff(staffList)
-        const target = result.find(conversation =>
-          conversation.id === initialConversationId
-          || conversation.consultation_request_id === initialRequestId,
-        )
-        if (target) setSelectedId(target.id)
       } catch (loadError) {
         if (active) setError(loadError.message)
       } finally {
@@ -173,7 +206,7 @@ export default function ConsultationCenter({ profile, role, search = '' }) {
     }
     void load()
     return () => { active = false }
-  }, [isAdmin, refreshConversations, initialConversationId, initialRequestId])
+  }, [isAdmin, refreshConversations])
 
   useEffect(() => {
     if (!supabase) return undefined
@@ -208,7 +241,7 @@ export default function ConsultationCenter({ profile, role, search = '' }) {
     try {
       await joinConversation(conversation.id)
       await markConversationRead(conversation.id)
-      setSelectedId(conversation.id)
+      onNavigate?.(portalPagePath(role, 'Konsultasi', conversation.id))
       const updated = await refreshConversations()
       const refreshed = updated.find(item => item.id === conversation.id)
       if (refreshed) setConversations(updated)
@@ -279,7 +312,7 @@ export default function ConsultationCenter({ profile, role, search = '' }) {
         preferredSchedule: preferred ? new Date(String(preferred)).toISOString() : null,
       })
       const result = await refreshConversations()
-      setSelectedId(request.conversation_id)
+      onNavigate?.(portalPagePath(role, 'Konsultasi', request.conversation_id))
       setCreating(false)
       setNotice('Permintaan konsultasi berhasil dikirim.')
       if (!result.some(item => item.id === request.conversation_id)) {
@@ -348,7 +381,7 @@ export default function ConsultationCenter({ profile, role, search = '' }) {
 
   return <section className="consultation-center" aria-label="Konsultasi dan pesan">
     <aside className="consultation-inbox">
-      <header><div><span>{customer ? 'RIWAYAT KONSULTASI' : 'INBOX PELANGGAN'}</span><h2>{customer ? 'Percakapan' : 'Permintaan & pesan'}</h2></div>{customer && <button className="primary-button" onClick={() => { setSelectedId(''); setCreating(true) }}>Ajukan konsultasi</button>}</header>
+      <header><div><span>{customer ? 'RIWAYAT KONSULTASI' : 'INBOX PELANGGAN'}</span><h2>{customer ? 'Percakapan' : 'Permintaan & pesan'}</h2></div>{customer && <button className="primary-button" onClick={() => { setCreating(true); onNavigate?.(portalPagePath(role, 'Konsultasi')) }}>Ajukan konsultasi</button>}</header>
       {loading && <p className="consultation-state">Memuat percakapan...</p>}
       {!loading && !conversations.length && <p className="consultation-state">{customer ? 'Belum ada konsultasi.' : 'Belum ada permintaan atau percakapan yang dapat diakses.'}</p>}
       <div className="consultation-list">{conversations.map(conversation => <button key={conversation.id} className={`consultation-list-item ${selectedId === conversation.id ? 'active' : ''}`} onClick={() => void openConversation(conversation)}>

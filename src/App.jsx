@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { ArrowRight, ChevronDown, CircleCheck, Globe2, Menu, Package, Search, X } from 'lucide-react'
 import { useAuth } from './hooks/useAuth'
+import { dashboardPath, getPortalRoute } from './utils/portalRoutes'
 import './index.css'
 import './animations.css'
 
@@ -193,12 +194,6 @@ function normalizePath(path) {
   return path.replace(/\/+$/, '') || '/'
 }
 
-function dashboardPath(role) {
-  if (role === 'customer') return '/portal/customer'
-  if (role === 'executive') return '/portal/executive'
-  return '/portal/dashboard'
-}
-
 const roleLabels = {
   customer: 'Customer',
   sales: 'Sales',
@@ -335,7 +330,7 @@ function Redirect({ to, navigate }) {
   return <LoadingPage />
 }
 
-function PortalDashboard({ navigate, search }) {
+function PortalDashboard({ navigate, search, path }) {
   const { user, profile, company, signOut } = useAuth()
   const [logoutError, setLogoutError] = useState('')
   const leave = async () => {
@@ -353,6 +348,7 @@ function PortalDashboard({ navigate, search }) {
       profile={{ ...profile, email: profile.email || user.email }}
       company={company}
       roleLabel={roleLabels[profile.role]}
+      path={path}
       search={search}
       onNavigate={navigate}
       onSignOut={leave}
@@ -361,12 +357,12 @@ function PortalDashboard({ navigate, search }) {
   </Suspense>
 }
 
-function ProtectedPortal({ allowedRoles, navigate, search }) {
+function ProtectedPortal({ portalRoute, navigate, search, path }) {
   const { user, profile, loading, isConfigured } = useAuth()
   if (loading) return <LoadingPage />
   if (!isConfigured || !user || !profile) return <Redirect to="/login" navigate={navigate} />
-  if (!allowedRoles.includes(profile.role)) return <Redirect to={dashboardPath(profile.role)} navigate={navigate} />
-  return <PortalDashboard navigate={navigate} search={search} />
+  if (!portalRoute.allowedRoles.includes(profile.role)) return <Redirect to={dashboardPath(profile.role)} navigate={navigate} />
+  return <PortalDashboard navigate={navigate} search={search} path={path} />
 }
 
 function App() {
@@ -401,18 +397,13 @@ function App() {
   }, [notice])
 
   const publicRoute = path === '/' || path === '/product' || path === '/news' || path.startsWith('/news/')
-  const portalRoute = ['/portal/customer', '/portal/dashboard', '/portal/executive'].includes(path)
-  const portalRoles = path === '/portal/customer'
-    ? ['customer']
-    : path === '/portal/executive'
-      ? ['executive']
-      : ['sales', 'consultant', 'project_manager', 'finance', 'technical_support', 'hr', 'admin', 'super_admin']
+  const portalRoute = getPortalRoute(path)
 
   return <>
     {publicRoute && <PublicWebsite path={path} navigate={navigate} openRequest={() => setNotice('Permintaan demo akan tersedia setelah modul konsultasi diintegrasikan.')} />}
     {path === '/login' && <LoginPage navigate={navigate} />}
     {path === '/reset-password' && <ResetPasswordPage navigate={navigate} />}
-    {portalRoute && <ProtectedPortal allowedRoles={portalRoles} navigate={navigate} search={search} />}
+    {portalRoute && <ProtectedPortal portalRoute={portalRoute} navigate={navigate} search={search} path={path} />}
     {!publicRoute && !['/login', '/reset-password'].includes(path) && !portalRoute && <Redirect to="/" navigate={navigate} />}
     {notice && <div className="toast-message" role="status"><CircleCheck size={17} />{notice}<button onClick={() => setNotice('')} aria-label="Tutup notifikasi"><X size={15} /></button></div>}
   </>

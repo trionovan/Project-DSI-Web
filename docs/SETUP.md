@@ -77,10 +77,10 @@ The provisioning script uses the service-role key locally and is never imported 
 1. Start the app with `npm run dev`.
 2. Open `http://localhost:5173/login`.
 3. Sign in using a provisioned account:
-   - customer → `/portal/customer`
-   - executive → `/portal/executive`
+   - customer → `/portal/customer/beranda`
+   - executive → `/portal/executive/dashboard`
    - other staff roles → `/portal/dashboard`
-4. Refresh the protected page. Supabase should restore its own Auth session and the portal should remain protected.
+4. Open sidebar pages and refresh. Each page has its own URL; the current portal page and selected consultation should remain selected.
 5. Use **Keluar** and verify that the portal returns to login.
 6. Use **Lupa kata sandi?**, check the account email, follow the recovery link, and set a new password.
 7. For isolation checks, sign in as each customer and verify the profile can read only its own company. The customer business-data tables will be added in later sessions.
@@ -96,6 +96,15 @@ The core-auth migration in this project has already been applied. Do not edit or
 4. Confirm the private `attachments` Storage bucket has a 10 MB limit and accepts only PDF, JPG, and PNG.
 5. Confirm `messages`, `notifications`, `conversations`, and `consultation_requests` appear in the `supabase_realtime` publication.
 6. Follow [TEST_MESSAGING.md](./TEST_MESSAGING.md) to test customer requests, staff assignment, replies, attachments, persistence, unread markers, and cross-company isolation in two browsers.
+
+## 10. Apply the messaging fixes
+
+The fix migration is safe to re-run and does not modify either earlier migration.
+
+1. In Supabase SQL Editor, open a new query.
+2. Run the complete file `supabase/migrations/202612080003_fix_messaging.sql`.
+3. Retest a PDF/JPG/PNG upload as an administrator, assigned staff member, and customer. Confirm a customer from another company is denied.
+4. Confirm notification links open the consultation and selected conversation, and that "Tandai semua dibaca" updates the unread badge.
 
 ## Current limitations
 

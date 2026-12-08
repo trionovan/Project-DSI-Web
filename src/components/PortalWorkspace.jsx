@@ -5,6 +5,7 @@ import {
   Plus, Search, Settings, TicketCheck, TrendingUp, Upload, Users, WalletCards, X,
 } from 'lucide-react'
 import ConsultationCenter, { NotificationBell } from './ConsultationCenter'
+import { getPortalRoute, portalPagePath } from '../utils/portalRoutes'
 
 const dashboardDate = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
 
@@ -142,23 +143,17 @@ function ProjectTable({ projects }) {
   return <div className="responsive-table"><table><thead><tr><th>Perusahaan</th><th>Nama proyek</th><th>Progress</th><th>Deadline</th><th>Status</th></tr></thead><tbody>{projects.map(project => <tr key={project.id}><td><b>{project.company}</b></td><td>{project.title}</td><td><div className="table-progress"><i style={{ width: `${project.progress}%` }} /><span>{project.progress}%</span></div></td><td>{project.due}</td><td><em className={`status-badge ${project.status === 'Delayed' ? 'delayed' : project.status === 'Review' ? 'review' : 'in-progress'}`}>{project.status}</em></td></tr>)}</tbody></table></div>
 }
 
-function usePortalSection(search, defaultSection) {
-  const [selection, setSelection] = useState(() => ({
-    search,
-    active: new URLSearchParams(search).has('conversation') || new URLSearchParams(search).has('request')
-      ? 'Konsultasi'
-      : defaultSection,
-  }))
-  const routeHasConversation = new URLSearchParams(search).has('conversation') || new URLSearchParams(search).has('request')
-  const active = selection.search === search
-    ? selection.active
-    : routeHasConversation ? 'Konsultasi' : defaultSection
-  const setActive = section => setSelection({ search, active: section })
-  return [active, setActive]
+function usePortalSection(path, search, role, defaultSection, onNavigate) {
+  const route = getPortalRoute(path)
+  const params = new URLSearchParams(search)
+  const hasConversationLink = params.has('conversation') || params.has('request')
+  const active = hasConversationLink ? 'Konsultasi' : route?.section || defaultSection
+  const setActive = section => onNavigate(portalPagePath(role, section))
+  return [active, setActive, route?.conversationId || '']
 }
 
-function CustomerPortal({ data, company, roleLabel, onModal, onProof, onTicketStatus, leave, displayName, initials, profile, onNavigate, search }) {
-  const [active, setActive] = usePortalSection(search, 'Beranda')
+function CustomerPortal({ data, company, roleLabel, onModal, onProof, onTicketStatus, leave, displayName, initials, profile, onNavigate, path, search }) {
+  const [active, setActive, conversationId] = usePortalSection(path, search, profile.role, 'Beranda', onNavigate)
   const companyName = company?.name || 'Perusahaan belum terhubung'
   const companyInvoices = data.invoices.filter(item => item.company === companyName)
   const companyProjects = data.projects.filter(item => item.company === companyName)
@@ -182,7 +177,7 @@ function CustomerPortal({ data, company, roleLabel, onModal, onProof, onTicketSt
           {active === 'Billing' && <section className="panel data-panel"><div className="panel-head"><div><span>PEMBAYARAN</span><h2>Invoice perusahaan</h2></div><button className="primary-button" disabled={!companyInvoices.some(item => item.status === 'Unpaid')} onClick={() => onModal('proof')}><Upload size={15} />Unggah bukti</button></div><InvoiceTable invoices={companyInvoices} onProof={onProof} /></section>}
           {active === 'Support' && <section className="panel data-panel"><div className="panel-head"><div><span>DUKUNGAN</span><h2>Tiket support</h2></div><span>{companyTickets.length} tiket</span></div><TicketTable tickets={companyTickets} onStatus={onTicketStatus} customer /></section>}
           {active === 'Proyek' && <section className="panel data-panel"><div className="panel-head"><div><span>IMPLEMENTASI</span><h2>Proyek perusahaan</h2></div></div><ProjectTable projects={companyProjects} /></section>}
-          {active === 'Konsultasi' && <ConsultationCenter profile={profile} role="customer" search={search} />}
+          {active === 'Konsultasi' && <ConsultationCenter profile={profile} role="customer" search={search} conversationId={conversationId} onNavigate={onNavigate} />}
           {['Layanan', 'Kontrak', 'Knowledge Base'].includes(active) && <section className="panel module-summary"><div className="metric-icon blue"><Package size={20} /></div><h2>{active}</h2><p>{active === 'Knowledge Base' ? 'Panduan penggunaan untuk modul esikatERP perusahaan Anda.' : 'Informasi ' + active.toLowerCase() + ' perusahaan tersedia di portal ini.'}</p><button className="secondary-button" onClick={() => setActive(active === 'Kontrak' ? 'Billing' : 'Beranda')}>Lihat informasi <ArrowRight size={15} /></button></section>}
         </div>
       </main>
@@ -190,8 +185,8 @@ function CustomerPortal({ data, company, roleLabel, onModal, onProof, onTicketSt
   )
 }
 
-function EmployeePortal({ data, company, roleLabel, displayName, initials, profile, unreadConsultationCount, setUnreadConsultationCount, onModal, onLeadStatus, onProposalStatus, onInvoiceStatus, onTicketStatus, onProjectProgress, leave, onNavigate, search }) {
-  const [active, setActive] = usePortalSection(search, 'Dashboard')
+function EmployeePortal({ data, company, roleLabel, displayName, initials, profile, unreadConsultationCount, setUnreadConsultationCount, onModal, onLeadStatus, onProposalStatus, onInvoiceStatus, onTicketStatus, onProjectProgress, leave, onNavigate, path, search }) {
+  const [active, setActive, conversationId] = usePortalSection(path, search, profile.role, 'Dashboard', onNavigate)
   const [query, setQuery] = useState('')
   const nav = [[LayoutDashboard, 'Dashboard'], [Users, 'CRM'], [CalendarDays, 'Konsultasi'], [FileText, 'Proposal'], [WalletCards, 'Finance'], [BriefcaseBusiness, 'Proyek'], [TicketCheck, 'Support'], [BarChart3, 'Laporan'], [Settings, 'Admin']]
   const visibleLeads = data.leads.filter(item => `${item.name} ${item.company} ${item.email} ${item.status}`.toLowerCase().includes(query.toLowerCase()))
@@ -224,7 +219,7 @@ function EmployeePortal({ data, company, roleLabel, displayName, initials, profi
           {active === 'Finance' && <section className="panel data-panel"><div className="panel-head"><div><span>FINANCE</span><h2>Invoice & verifikasi pembayaran</h2></div></div><div className="responsive-table"><table><thead><tr><th>Invoice</th><th>Perusahaan</th><th>Jumlah</th><th>Status</th><th>Bukti bayar</th><th>Tindakan</th></tr></thead><tbody>{data.invoices.map(invoice => <tr key={invoice.id}><td><b>{invoice.id}</b></td><td>{invoice.company}</td><td>{formatCurrency(invoice.amount)}</td><td><em className={`status-badge ${invoice.status === 'Paid' ? 'paid' : invoice.status === 'Pending Verification' ? 'review' : 'delayed'}`}>{invoice.status}</em></td><td>{invoice.proof || '—'}</td><td>{invoice.status === 'Pending Verification' ? <div className="row-actions"><button className="table-action" onClick={() => onInvoiceStatus(invoice.id, 'Paid')}>Verifikasi</button><button className="table-action danger-action" onClick={() => onInvoiceStatus(invoice.id, 'Unpaid')}>Tolak</button></div> : <span>—</span>}</td></tr>)}</tbody></table></div></section>}
           {active === 'Support' && <section className="panel data-panel"><div className="panel-head"><div><span>SUPPORT & SLA</span><h2>{data.tickets.length} tiket tercatat</h2></div></div><TicketTable tickets={data.tickets} onStatus={onTicketStatus} /></section>}
           {active === 'Proyek' && <section className="panel data-panel"><div className="panel-head"><div><span>DELIVERY</span><h2>Proyek implementasi</h2></div></div><div className="responsive-table"><table><thead><tr><th>Perusahaan</th><th>Proyek</th><th>Progress</th><th>PM</th><th>Deadline</th><th>Tindakan</th></tr></thead><tbody>{data.projects.map(project => <tr key={project.id}><td><b>{project.company}</b></td><td>{project.title}</td><td><div className="table-progress"><i style={{ width: `${project.progress}%` }} /><span>{project.progress}%</span></div></td><td><span className="mini-avatar">{project.manager}</span></td><td>{project.due}</td><td><button className="table-action" onClick={() => onProjectProgress(project.id)}>+5% progres</button></td></tr>)}</tbody></table></div></section>}
-          {active === 'Konsultasi' && <ConsultationCenter profile={profile} role={profile.role} search={search} />}
+          {active === 'Konsultasi' && <ConsultationCenter profile={profile} role={profile.role} search={search} conversationId={conversationId} onNavigate={onNavigate} />}
           {['Laporan', 'Admin'].includes(active) && <section className="panel module-summary"><div className="metric-icon blue">{active === 'Admin' ? <Settings size={20} /> : <BarChart3 size={20} />}</div><h2>{active}</h2><p>{active === 'Admin' ? 'Konfigurasi dan pengelolaan akses tersedia setelah backend dan akun pengguna disiapkan.' : 'Ringkasan laporan demo mengikuti data contoh yang hanya tersedia selama sesi ini.'}</p></section>}
         </div>
       </main>
@@ -232,7 +227,7 @@ function EmployeePortal({ data, company, roleLabel, displayName, initials, profi
   )
 }
 
-export default function PortalWorkspace({ profile, company, roleLabel, search, onNavigate, onSignOut, logoutError }) {
+export default function PortalWorkspace({ profile, company, roleLabel, path, search, onNavigate, onSignOut, logoutError }) {
   const [data, setData] = useState(() => ({
     leads: [...seedData.leads],
     tickets: [...seedData.tickets],
@@ -346,8 +341,8 @@ export default function PortalWorkspace({ profile, company, roleLabel, search, o
 
   return <>
     {customer
-      ? <CustomerPortal data={data} company={company} roleLabel={roleLabel} onModal={setModal} onProof={openProof} onTicketStatus={changeTicketStatus} leave={leave} displayName={displayName} initials={initials} profile={profile} onNavigate={onNavigate} search={search} />
-      : <EmployeePortal data={data} company={company} roleLabel={roleLabel} displayName={displayName} initials={initials} profile={profile} unreadConsultationCount={unreadConsultationCount} setUnreadConsultationCount={setUnreadConsultationCount} onModal={setModal} onLeadStatus={changeLeadStatus} onProposalStatus={changeProposalStatus} onInvoiceStatus={changeInvoiceStatus} onTicketStatus={changeTicketStatus} onProjectProgress={changeProjectProgress} leave={leave} onNavigate={onNavigate} search={search} />}
+      ? <CustomerPortal data={data} company={company} roleLabel={roleLabel} onModal={setModal} onProof={openProof} onTicketStatus={changeTicketStatus} leave={leave} displayName={displayName} initials={initials} profile={profile} onNavigate={onNavigate} path={path} search={search} />
+      : <EmployeePortal data={data} company={company} roleLabel={roleLabel} displayName={displayName} initials={initials} profile={profile} unreadConsultationCount={unreadConsultationCount} setUnreadConsultationCount={setUnreadConsultationCount} onModal={setModal} onLeadStatus={changeLeadStatus} onProposalStatus={changeProposalStatus} onInvoiceStatus={changeInvoiceStatus} onTicketStatus={changeTicketStatus} onProjectProgress={changeProjectProgress} leave={leave} onNavigate={onNavigate} path={path} search={search} />}
     {modal && <Modal type={modal} onClose={() => setModal(null)} onSubmit={saveForm} invoices={customer ? data.invoices.filter(item => item.company === company?.name) : data.invoices} selectedInvoiceId={selectedInvoiceId} customerMode={customer} defaultCompany={company?.name || 'DSI'} />}
     {toast && <div className="toast-message" role="status"><CircleCheck size={17} />{toast}<button onClick={() => setToast('')} aria-label="Tutup notifikasi"><X size={15} /></button></div>}
     {logoutError && <div className="toast-message auth-error-toast" role="alert"><X size={17} />{logoutError}</div>}
