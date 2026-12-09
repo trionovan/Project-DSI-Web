@@ -41,7 +41,7 @@ function formatTicketDate(value) {
     : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
-function SupportCenter({ profile, role, companyId, selectedTicketId = '', onNavigate }) {
+function SupportCenter({ profile, role, companyId, selectedTicketId = '', startCreating = false, onNavigate }) {
   const customer = role === 'customer'
   const isAdmin = role === 'admin' || role === 'super_admin'
   const canCreate = customer
@@ -49,8 +49,8 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', onNavi
   const [assignees, setAssignees] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [creating, setCreating] = useState(false)
-  const [mobileView, setMobileView] = useState(selectedTicketId ? 'detail' : 'list')
+  const [creating, setCreating] = useState(startCreating)
+  const [mobileView, setMobileView] = useState(selectedTicketId || startCreating ? 'detail' : 'list')
   const [body, setBody] = useState('')
   const [files, setFiles] = useState([])
   const [internalNote, setInternalNote] = useState(false)
@@ -257,7 +257,7 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', onNavi
     || (role === 'technical_support' && selected.assigned_to === profile.id)
   ))
 
-  const activeMobileView = selectedTicketId ? 'detail' : mobileView
+  const activeMobileView = selectedTicketId || creating ? 'detail' : mobileView
 
   return <section className={`support-center mobile-${activeMobileView} ${creating ? 'creating' : ''}`} aria-label="Tiket support">
     {error && <div className="support-retry" role="alert"><span>{error}</span><button className="table-action" onClick={() => void retryLoad()}>Muat ulang</button></div>}

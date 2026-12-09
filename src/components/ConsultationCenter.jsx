@@ -166,7 +166,7 @@ export default function ConsultationCenter({ profile, role, search = '', convers
   const [loading, setLoading] = useState(true)
   const [loadedConversationId, setLoadedConversationId] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(initialParams.get('new') === 'consultation')
   const [mobileView, setMobileView] = useState(initialConversationId || initialRequestId ? 'detail' : 'list')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -389,7 +389,9 @@ export default function ConsultationCenter({ profile, role, search = '', convers
 
   const activeMobileView = initialConversationId || initialRequestId ? 'detail' : mobileView
 
-  return <section className={`consultation-center mobile-${activeMobileView} ${creating ? 'creating' : ''}`} aria-label="Konsultasi dan pesan">
+  const currentMobileView = creating ? 'detail' : activeMobileView
+
+  return <section className={`consultation-center mobile-${currentMobileView} ${creating ? 'creating' : ''}`} aria-label="Konsultasi dan pesan">
     <aside className="consultation-inbox">
       <header><div><span>{customer ? 'RIWAYAT KONSULTASI' : 'INBOX PELANGGAN'}</span><h2>{customer ? 'Percakapan' : 'Permintaan & pesan'}</h2></div>{customer && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate?.(portalPagePath(role, 'Konsultasi')) }}>Ajukan konsultasi</button>}</header>
       {loading && <p className="consultation-state">Memuat percakapan...</p>}

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, ChevronDown, CircleCheck, Globe2, Menu, Package, Search, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, CircleCheck, ClipboardCheck, Factory, FileCheck2, Globe2, Menu, Package, Search, ShieldCheck, Boxes, Workflow, X } from 'lucide-react'
 import { useAuth } from './hooks/useAuth'
 import { dashboardPath, getPortalRoute } from './utils/portalRoutes'
 import './index.css'
@@ -41,7 +41,7 @@ const newsArticles = [
   { slug: 'audit-ready-operations', category: 'INSIGHT', date: '22 Oct 2026', title: 'Building Audit-Ready Operations One Process at a Time', excerpt: 'Consistent records, clear approvals, and reliable document histories help create a stronger foundation for audit preparation.', theme: 'news-cyan', read: '3 min read' },
 ]
 
-const revealTargets = '.home-intro > *, .center-heading, .pillar-grid article, .home-products > *, .module-item, .public-product-card, .public-cta, .news-section-heading, .news-filters, .news-card, .news-preview .section-heading, .article-cover, .article-body > *'
+const revealTargets = '.home-intro > *, .center-heading, .pillar-grid article, .home-feature-card, .process-step, .home-products > *, .module-item, .public-product-card, .public-cta, .news-section-heading, .news-filters, .news-card, .news-preview .section-heading, .article-cover, .article-body > *'
 const seenForReveal = new WeakSet()
 let revealObserver = null
 const publicLanguages = [
@@ -274,9 +274,40 @@ function PublicWebsite({ path, navigate, openRequest }) {
             <div className="marketing-hero-copy"><span className="marketing-kicker">IT inventory & ERP for Indonesian manufacturers</span><h1>{copy.heroTitle}</h1><p>{copy.heroDescription}</p><div className="marketing-hero-actions"><button className="primary-button large" onClick={openRequest}>{copy.request} <ArrowRight size={17} /></button><a href="/product" onClick={event => go(event, '/product')} className="hero-outline-button">Explore products <ArrowRight size={16} /></a></div></div>
             <div className="hero-trust"><span>Operational solution</span><i /><span>Customs compliance</span><i /><span>Audit readiness</span></div><a className="hero-scroll" href="#intro">Scroll to discover <span>↓</span></a>
           </section>
-          <section className="home-intro marketing-container" id="intro"><div className="intro-label">Designed around your operation</div><div><h2>Manufacturing clarity,<br />from inventory to compliance.</h2><p>Connect operational processes and customs workflows in one integrated system designed for Indonesian manufacturers.</p><a href="/product" onClick={event => go(event, '/product')} className="inline-link">Discover esikatERP <ArrowRight size={15} /></a></div></section>
+          <section className="home-intro marketing-container" id="intro">
+            <div className="home-dashboard-visual" aria-label="Illustrative HTML preview of the esikatERP dashboard">
+              <div className="home-dashboard-top"><span className="home-dashboard-mark"><Package size={16} /></span><div><strong>esikatERP</strong><small>Operational workspace</small></div><span className="home-dashboard-menu">•••</span></div>
+              <div className="home-dashboard-body">
+                <aside aria-hidden="true"><i className="active"><Boxes size={15} /></i><i><Workflow size={15} /></i><i><FileCheck2 size={15} /></i></aside>
+                <div className="home-dashboard-content"><span className="home-dashboard-eyebrow">CONNECTED OPERATIONS</span><h3>One view for your workflow</h3><div className="home-dashboard-metrics"><article><Package size={16} /><span>Operational features</span><strong>14 integrated</strong></article><article><FileCheck2 size={16} /><span>Customs reports</span><strong>7 reports</strong></article></div><div className="home-dashboard-flow"><span>Inventory</span><i /><span>Production</span><i /><span>Compliance</span></div></div>
+              </div>
+              <div className="home-dashboard-foot"><span><i /> ERP and IT inventory for manufacturers</span><span>KABER · SEZ · GB</span></div>
+            </div>
+            <div className="home-intro-copy"><span className="intro-label">Designed around your operation</span><h2>Manufacturing clarity,<br />from inventory to compliance.</h2><p>Connect operational processes and customs workflows in one integrated system designed for Indonesian manufacturers.</p><a href="/product" onClick={event => go(event, '/product')} className="inline-link">Discover esikatERP <ArrowRight size={15} /></a></div>
+          </section>
+          <section className="home-features">
+            <div className="marketing-container"><div className="center-heading"><span>One connected platform</span><h2>Clarity across the work that matters.</h2><p>Explore capabilities already included across esikatERP modules and facility solutions.</p><i /></div>
+              <div className="home-feature-grid">
+                <article className="home-feature-card"><span><Boxes size={21} /></span><h3>Connected operations</h3><p>Link planning, inventory, production, shipping, and accounting workflows.</p></article>
+                <article className="home-feature-card"><span><Factory size={21} /></span><h3>Manufacturing workflows</h3><p>Coordinate PPIC, warehouse, production, factory, and machinery processes.</p></article>
+                <article className="home-feature-card"><span><ClipboardCheck size={21} /></span><h3>IT inventory control</h3><p>Keep product, supplier, customer, unit, and location master data centralized.</p></article>
+                <article className="home-feature-card"><span><FileCheck2 size={21} /></span><h3>Customs documentation</h3><p>Prepare customs documents and reports with goods-movement traceability.</p></article>
+                <article className="home-feature-card"><span><Workflow size={21} /></span><h3>CEISA 4.0 and INSW</h3><p>Connect customs workflows through available host-to-host integration options.</p></article>
+                <article className="home-feature-card"><span><ShieldCheck size={21} /></span><h3>Audit readiness</h3><p>Support clear approvals, consistent records, and accessible process histories.</p></article>
+              </div>
+            </div>
+          </section>
+          <section className="home-process">
+            <div className="marketing-container"><div className="center-heading"><span>Implementation journey</span><h2>From discovery to go live.</h2><p>A clear sequence based on the implementation phases used in the project workspace.</p><i /></div>
+              <div className="home-process-grid">{[['Discovery','Understand the operation and facility needs.'],['Design','Plan workflows, data, and solution fit.'],['Development','Configure and build the agreed solution.'],['UAT','Validate workflows with the customer.'],['Go Live','Launch the implementation into operation.']].map(([title, detail], index) => <article className="process-step" key={title}><span className="process-step-number">0{index + 1}</span><div><h3>{title}</h3><p>{detail}</p></div></article>)}</div>
+            </div>
+          </section>
+          <section className="home-compliance">
+            <div className="marketing-container"><div><span>Built for connected compliance</span><h2>Operations and customs workflows, working together.</h2></div><div className="compliance-pills"><span><FileCheck2 size={17} />CEISA 4.0</span><span><Workflow size={17} />INSW integration</span><span><ShieldCheck size={17} />Audit readiness</span><span><Factory size={17} />Bonded zone · KABER</span></div></div>
+          </section>
           <section className="home-pillars"><div className="marketing-container"><div className="center-heading"><span>Why esikatERP</span><h2>Confidence across every operation.</h2></div><div className="pillar-grid"><article><b>01</b><h3>Operational solution</h3><p>Bring planning, warehouse, production, shipping, and accounting into a connected workflow.</p></article><article><b>02</b><h3>Customs compliance</h3><p>Support bonded-zone, bonded-warehouse, and SEZ processes with integrated documents and reports.</p></article><article><b>03</b><h3>Audit readiness</h3><p>Improve traceability with consistent records, controlled approvals, and accessible histories.</p></article></div></div></section>
           <section className="home-products marketing-container"><div><span>One connected platform</span><h2>Explore the esikatERP product suite.</h2><p>From specialized facility packages to connections with your existing systems.</p></div><a href="/product" onClick={event => go(event, '/product')} className="primary-button">View products <ArrowRight size={15} /></a></section>
+          <section className="home-closing-cta"><div className="marketing-container"><div><span>Start with your requirements</span><h2>Let’s find the right solution for your operation.</h2><p>Talk through your facility, workflows, and implementation needs with our team.</p></div><div><button className="primary-button large" onClick={openRequest}>Book a Consultation <ArrowRight size={16} /></button><button className="secondary-button" onClick={openRequest}>Request a demo <ArrowRight size={15} /></button></div></div></section>
           <NewsPreview navigate={navigate} /><PublicFooter navigate={navigate} />
         </>}
         {page === 'product' && <>
