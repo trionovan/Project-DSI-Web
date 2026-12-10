@@ -17,6 +17,7 @@ import {
   updateConsultationStatus,
 } from '../services/messagingService'
 import { portalPagePath } from '../utils/portalRoutes'
+import { formatDateForLanguage, formatRelativeForLanguage, useI18n } from '../i18n.jsx'
 
 const statusLabels = {
   new: 'Baru',
@@ -27,24 +28,15 @@ const statusLabels = {
 }
 
 function formatDate(value) {
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  return formatDateForLanguage(value)
 }
 
 function formatRelativeTime(value) {
-  const elapsedSeconds = Math.round((new Date(value).getTime() - Date.now()) / 1000)
-  if (Math.abs(elapsedSeconds) < 60) return 'Baru saja'
-
-  const units = [
-    ['day', 86400],
-    ['hour', 3600],
-    ['minute', 60],
-  ]
-  const [unit, secondsPerUnit] = units.find(([, seconds]) => Math.abs(elapsedSeconds) >= seconds)
-  const amount = Math.round(elapsedSeconds / secondsPerUnit)
-  return new Intl.RelativeTimeFormat('id-ID', { numeric: 'auto' }).format(amount, unit)
+  return formatRelativeForLanguage(value)
 }
 
 export function NotificationBell({ profileId, onNavigate, onUnreadConsultationChange }) {
+  const { t } = useI18n()
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [unreadConsultations, setUnreadConsultations] = useState(0)
@@ -95,11 +87,11 @@ export function NotificationBell({ profileId, onNavigate, onUnreadConsultationCh
       }, () => { void refresh() })
       .subscribe(status => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setError('Notifikasi realtime terputus. Muat ulang notifikasi untuk mencoba lagi.')
+          setError(t('Notifikasi realtime terputus. Muat ulang notifikasi untuk mencoba lagi.'))
         }
       })
     return () => { void supabase.removeChannel(channel) }
-  }, [profileId, refresh])
+  }, [profileId, refresh, t])
 
   const openNotification = async notification => {
     if (!notification.is_read) {
@@ -136,25 +128,26 @@ export function NotificationBell({ profileId, onNavigate, onUnreadConsultationCh
   }
 
   return <div className="notification-menu">
-    <button className="notification-trigger" aria-label={`Notifikasi, ${unreadCount} belum dibaca`} aria-expanded={open} onClick={() => setOpen(current => !current)}>
+    <button className="notification-trigger" aria-label={t('Notifikasi, {count} belum dibaca', { count: unreadCount })} aria-expanded={open} onClick={() => setOpen(current => !current)}>
       <Bell size={18} />{unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
     </button>
-    {open && <section className="notification-popover" aria-label="Notifikasi">
-      <header><div><strong>Notifikasi</strong>{unreadCount > 0 && <button className="notification-mark-all" onClick={() => void markAllRead()} disabled={markingAll}>{markingAll ? 'Menyimpan...' : 'Tandai semua dibaca'}</button>}</div><button onClick={() => setOpen(false)} aria-label="Tutup notifikasi"><X size={15} /></button></header>
+    {open && <section className="notification-popover" aria-label={t('Notifikasi')}>
+      <header><div><strong>{t('Notifikasi')}</strong>{unreadCount > 0 && <button className="notification-mark-all" onClick={() => void markAllRead()} disabled={markingAll}>{markingAll ? t('Menyimpan...') : t('Tandai semua dibaca')}</button>}</div><button onClick={() => setOpen(false)} aria-label={t('Tutup notifikasi')}><X size={15} /></button></header>
       {error && <p className="notification-error" role="alert">{error}</p>}
-      {!notifications.length && !error && <p className="notification-empty">Belum ada notifikasi.</p>}
+      {!notifications.length && !error && <p className="notification-empty">{t('Belum ada notifikasi.')}</p>}
       <div>{notifications.map(notification => <button key={notification.id} className={`notification-item ${notification.is_read ? '' : 'unread'}`} onClick={() => void openNotification(notification)}>
         <span className="notification-item-icon"><MessageCircle size={16} /></span>
-        <span className="notification-item-copy"><strong>{notification.title}</strong><small>{notification.body}</small></span>
+        <span className="notification-item-copy"><strong>{t(notification.title)}</strong><small>{notification.body}</small></span>
         <time>{formatRelativeTime(notification.created_at)}</time>
-        {!notification.is_read && <i aria-label="Belum dibaca" />}
+        {!notification.is_read && <i aria-label={t('Belum dibaca')} />}
       </button>)}</div>
     </section>}
-    <span className="sr-only" aria-live="polite">{unreadConsultations} permintaan konsultasi belum dibaca</span>
+    <span className="sr-only" aria-live="polite">{t('{count} permintaan konsultasi belum dibaca', { count: unreadConsultations })}</span>
   </div>
 }
 
 export default function ConsultationCenter({ profile, role, search = '', conversationId = '', onNavigate }) {
+  const { t } = useI18n()
   const customer = role === 'customer'
   const isAdmin = role === 'admin' || role === 'super_admin'
   const initialParams = useMemo(() => new URLSearchParams(search), [search])
@@ -229,11 +222,11 @@ export default function ConsultationCenter({ profile, role, search = '', convers
       })
       .subscribe(status => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setError('Koneksi realtime inbox terputus. Muat ulang halaman untuk mencoba lagi.')
+          setError(t('Koneksi realtime inbox terputus. Muat ulang halaman untuk mencoba lagi.'))
         }
       })
     return () => { void supabase.removeChannel(channel) }
-  }, [profile.id, refreshConversations])
+  }, [profile.id, refreshConversations, t])
 
   const openConversation = async conversation => {
     setMobileView('detail')
@@ -296,14 +289,14 @@ export default function ConsultationCenter({ profile, role, search = '', convers
       })
       .subscribe(status => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setError('Koneksi realtime percakapan terputus. Coba muat ulang halaman.')
+          setError(t('Koneksi realtime percakapan terputus. Coba muat ulang halaman.'))
         }
       })
     return () => {
       active = false
       void supabase.removeChannel(channel)
     }
-  }, [selectedId, refreshMessages, refreshConversations])
+  }, [selectedId, refreshMessages, refreshConversations, t])
 
   const createRequest = async event => {
     event.preventDefault()
@@ -322,9 +315,9 @@ export default function ConsultationCenter({ profile, role, search = '', convers
       const result = await refreshConversations()
       onNavigate?.(portalPagePath(role, 'Konsultasi', request.conversation_id))
       setCreating(false)
-      setNotice('Permintaan konsultasi berhasil dikirim.')
+      setNotice(t('Permintaan konsultasi berhasil dikirim.'))
       if (!result.some(item => item.id === request.conversation_id)) {
-        setError('Permintaan terkirim, tetapi percakapan belum dapat dimuat. Coba muat ulang.')
+        setError(t('Permintaan terkirim, tetapi percakapan belum dapat dimuat. Coba muat ulang.'))
       }
     } catch (submitError) {
       setError(submitError.message)
@@ -391,57 +384,57 @@ export default function ConsultationCenter({ profile, role, search = '', convers
 
   const currentMobileView = creating ? 'detail' : activeMobileView
 
-  return <section className={`consultation-center mobile-${currentMobileView} ${creating ? 'creating' : ''}`} aria-label="Konsultasi dan pesan">
+  return <section className={`consultation-center mobile-${currentMobileView} ${creating ? 'creating' : ''}`} aria-label={t('Konsultasi dan pesan')}>
     <aside className="consultation-inbox">
-      <header><div><span>{customer ? 'RIWAYAT KONSULTASI' : 'INBOX PELANGGAN'}</span><h2>{customer ? 'Percakapan' : 'Permintaan & pesan'}</h2></div>{customer && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate?.(portalPagePath(role, 'Konsultasi')) }}>Ajukan konsultasi</button>}</header>
-      {loading && <p className="consultation-state">Memuat percakapan...</p>}
-      {!loading && !conversations.length && <p className="consultation-state">{customer ? 'Belum ada konsultasi.' : 'Belum ada permintaan atau percakapan yang dapat diakses.'}</p>}
+      <header><div><span>{customer ? t('RIWAYAT KONSULTASI') : t('INBOX PELANGGAN')}</span><h2>{customer ? t('Percakapan') : t('Permintaan & pesan')}</h2></div>{customer && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate?.(portalPagePath(role, 'Konsultasi')) }}>{t('Ajukan konsultasi')}</button>}</header>
+      {loading && <p className="consultation-state">{t('Memuat percakapan...')}</p>}
+      {!loading && !conversations.length && <p className="consultation-state">{customer ? t('Belum ada konsultasi.') : t('Belum ada permintaan atau percakapan yang dapat diakses.')}</p>}
       <div className="consultation-list">{conversations.map(conversation => <button key={conversation.id} className={`consultation-list-item ${selectedId === conversation.id ? 'active' : ''}`} onClick={() => void openConversation(conversation)}>
-        <span className="consultation-company">{conversation.company?.name || 'Perusahaan'}</span>
+        <span className="consultation-company">{conversation.company?.name || t('Perusahaan')}</span>
         <strong>{conversation.subject}</strong>
         <small>{conversation.request?.requester?.full_name || conversation.last_message_at && formatDate(conversation.last_message_at)}</small>
-        <span className={`status-badge ${conversation.request?.status === 'resolved' || conversation.request?.status === 'closed' ? 'paid' : 'in-progress'}`}>{statusLabels[conversation.request?.status] || 'Pesan'}</span>
+        <span className={`status-badge ${conversation.request?.status === 'resolved' || conversation.request?.status === 'closed' ? 'paid' : 'in-progress'}`}>{t(statusLabels[conversation.request?.status] || 'Pesan')}</span>
         {conversation.unread_count > 0 && <b className="consultation-unread">{conversation.unread_count}</b>}
       </button>)}</div>
-      {!customer && isAdmin && <small className="consultation-unread-summary">{newRequestsCount} permintaan baru belum dibaca</small>}
+      {!customer && isAdmin && <small className="consultation-unread-summary">{t('{count} permintaan baru belum dibaca', { count: newRequestsCount })}</small>}
     </aside>
 
     <div className="consultation-thread">
-      <button className="mobile-chat-back" type="button" onClick={returnToInbox}><ArrowLeft size={16} />Kembali ke daftar</button>
+      <button className="mobile-chat-back" type="button" onClick={returnToInbox}><ArrowLeft size={16} />{t('Kembali ke daftar')}</button>
       {creating && customer && <div className="consultation-form-panel">
-        <header><div><span>PERMINTAAN BARU</span><h2>Jadwalkan konsultasi</h2></div><button onClick={returnToInbox} aria-label="Tutup formulir"><X size={18} /></button></header>
+        <header><div><span>{t('PERMINTAAN BARU')}</span><h2>{t('Jadwalkan konsultasi')}</h2></div><button onClick={returnToInbox} aria-label={t('Tutup formulir')}><X size={18} /></button></header>
         <form onSubmit={createRequest}>
-          <label>Subjek<input name="subject" required maxLength="200" placeholder="Contoh: Implementasi modul warehouse" /></label>
-          <label>Kategori<select name="category" required defaultValue="Implementasi"><option>Implementasi</option><option>Produk</option><option>Teknis</option><option>Billing</option><option>Lainnya</option></select></label>
-          <label>Jadwal yang diinginkan (opsional)<input name="preferred_schedule" type="datetime-local" /></label>
-          <label>Detail kebutuhan<textarea name="description" rows="5" required maxLength="10000" placeholder="Ceritakan kebutuhan atau pertanyaan Anda" /></label>
-          <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Mengirim...' : 'Kirim permintaan'}</button>
+          <label>{t('Subjek')}<input name="subject" required maxLength="200" placeholder={t('Contoh: Implementasi modul warehouse')} /></label>
+          <label>{t('Kategori')}<select name="category" required defaultValue="Implementasi"><option>{t('Implementasi')}</option><option>{t('Produk')}</option><option>{t('Teknis')}</option><option>{t('Billing')}</option><option>{t('Lainnya')}</option></select></label>
+          <label>{t('Jadwal yang diinginkan (opsional)')}<input name="preferred_schedule" type="datetime-local" /></label>
+          <label>{t('Detail kebutuhan')}<textarea name="description" rows="5" required maxLength="10000" placeholder={t('Ceritakan kebutuhan atau pertanyaan Anda')} /></label>
+          <button className="primary-button" type="submit" disabled={submitting}>{submitting ? t('Mengirim...') : t('Kirim permintaan')}</button>
         </form>
       </div>}
-      {!creating && !selected && <div className="consultation-empty"><MessageCircle size={28} /><strong>{customer ? 'Pilih percakapan atau ajukan konsultasi' : 'Pilih permintaan dari inbox'}</strong><span>Riwayat pesan dan pembaruan status akan tampil di sini.</span></div>}
+      {!creating && !selected && <div className="consultation-empty"><MessageCircle size={28} /><strong>{customer ? t('Pilih percakapan atau ajukan konsultasi') : t('Pilih permintaan dari inbox')}</strong><span>{t('Riwayat pesan dan pembaruan status akan tampil di sini.')}</span></div>}
       {!creating && selected && <>
-        <header className="consultation-thread-header"><div><span>{selected.company?.name || 'Perusahaan'}</span><h2>{selected.subject}</h2><small>{selected.request?.requester?.full_name || ''}{selected.request?.category ? ` · ${selected.request.category}` : ''}</small></div>
+        <header className="consultation-thread-header"><div><span>{selected.company?.name || t('Perusahaan')}</span><h2>{selected.subject}</h2><small>{selected.request?.requester?.full_name || ''}{selected.request?.category ? ` · ${t(selected.request.category)}` : ''}</small></div>
           {selected.request && <div className="consultation-controls">
-            {!customer && <select aria-label="Status konsultasi" value={selected.request.status} onChange={event => void changeStatus(event.target.value)}>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>}
-            {isAdmin && <select aria-label="Petugas ditugaskan" value={selected.assigned_to} onChange={event => void changeAssignee(event.target.value)}>{staff.map(member => <option key={member.id} value={member.id}>{member.full_name} · {member.role.replaceAll('_', ' ')}</option>)}</select>}
+            {!customer && <select aria-label={t('Status konsultasi')} value={selected.request.status} onChange={event => void changeStatus(event.target.value)}>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select>}
+            {isAdmin && <select aria-label={t('Petugas ditugaskan')} value={selected.assigned_to} onChange={event => void changeAssignee(event.target.value)}>{staff.map(member => <option key={member.id} value={member.id}>{member.full_name} · {t(member.role.replaceAll('_', ' '))}</option>)}</select>}
           </div>}
         </header>
-        {selected.request && <div className="consultation-request-details"><p>{selected.request.description}</p><small>{selected.request.preferred_schedule ? `Jadwal diminta: ${formatDate(selected.request.preferred_schedule)}` : 'Tidak ada jadwal khusus'} · Prioritas {selected.request.priority}</small></div>}
+        {selected.request && <div className="consultation-request-details"><p>{selected.request.description}</p><small>{selected.request.preferred_schedule ? t('Jadwal diminta: {date}', { date: formatDate(selected.request.preferred_schedule) }) : t('Tidak ada jadwal khusus')} · {t('Prioritas')} {t(selected.request.priority)}</small></div>}
         <div className="consultation-messages" aria-live="polite">
-          {messagesLoading && <p className="consultation-state">Memuat pesan...</p>}
-          {!messagesLoading && !messages.length && <p className="consultation-state">Belum ada pesan di percakapan ini.</p>}
+          {messagesLoading && <p className="consultation-state">{t('Memuat pesan...')}</p>}
+          {!messagesLoading && !messages.length && <p className="consultation-state">{t('Belum ada pesan di percakapan ini.')}</p>}
           {messages.map(message => <article key={message.id} className={`message-bubble ${message.sender_id === profile.id ? 'own' : ''}`}>
-            <header><strong>{message.sender?.full_name || (message.sender_id === profile.id ? profile.full_name : 'Anggota percakapan')}</strong><time>{formatDate(message.created_at)}</time></header>
+            <header><strong>{message.sender?.full_name || (message.sender_id === profile.id ? profile.full_name : t('Anggota percakapan'))}</strong><time>{formatDate(message.created_at)}</time></header>
             <p>{message.body}</p>
             {!!message.attachments?.length && <div className="message-attachments">{message.attachments.map(attachment => <button key={attachment.id} onClick={() => void downloadAttachment(attachment)}><Download size={14} />{attachment.file_name} <small>{Math.ceil(attachment.size / 1024)} KB</small></button>)}</div>}
           </article>)}
         </div>
         <form className="message-composer" onSubmit={send}>
-          <textarea value={body} onChange={event => setBody(event.target.value)} rows="2" maxLength="10000" placeholder="Tulis balasan..." aria-label="Tulis balasan" />
-          <div className="message-composer-actions"><label className="attachment-picker"><Paperclip size={16} />Lampirkan file<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setFiles(Array.from(event.target.files || []))} /></label>{files.length > 0 && <span>{files.map(file => file.name).join(', ')}</span>}<button className="primary-button" type="submit" disabled={submitting}><Send size={15} />{submitting ? 'Mengirim...' : 'Kirim'}</button></div>
+          <textarea value={body} onChange={event => setBody(event.target.value)} rows="2" maxLength="10000" placeholder={t('Tulis balasan...')} aria-label={t('Tulis balasan')} />
+          <div className="message-composer-actions"><label className="attachment-picker"><Paperclip size={16} />{t('Lampirkan file')}<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setFiles(Array.from(event.target.files || []))} /></label>{files.length > 0 && <span>{files.map(file => file.name).join(', ')}</span>}<button className="primary-button" type="submit" disabled={submitting}><Send size={15} />{submitting ? t('Mengirim...') : t('Kirim')}</button></div>
         </form>
       </>}
     </div>
-    {(error || notice) && <div className={`consultation-feedback ${error ? 'error' : 'success'}`} role={error ? 'alert' : 'status'}>{error || notice}<button onClick={() => { setError(''); setNotice('') }} aria-label="Tutup"><X size={14} /></button></div>}
+    {(error || notice) && <div className={`consultation-feedback ${error ? 'error' : 'success'}`} role={error ? 'alert' : 'status'}>{error || notice}<button onClick={() => { setError(''); setNotice('') }} aria-label={t('Tutup')}><X size={14} /></button></div>}
   </section>
 }

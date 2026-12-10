@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AuthContext } from './auth-context'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { getCompanyById, getCurrentProfile } from '../services/profileService'
+import { useI18n } from '../i18n.jsx'
 
-function getErrorMessage(error) {
-  return error instanceof Error ? error.message : 'Terjadi kesalahan autentikasi.'
+function getErrorMessage(error, fallback) {
+  return error instanceof Error ? error.message : fallback
 }
 
 export function AuthProvider({ children }) {
+  const { t } = useI18n()
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
   const [company, setCompany] = useState(null)
@@ -34,7 +36,7 @@ export function AuthProvider({ children }) {
     try {
       const userProfile = await getCurrentProfile()
       if (!userProfile.is_active) {
-        preservedSignOutError.current = 'Akun ini dinonaktifkan. Hubungi administrator DSI.'
+        preservedSignOutError.current = t('Akun ini dinonaktifkan. Hubungi administrator DSI.')
         const { error } = await supabase.auth.signOut()
         if (error) throw error
         if (isActive()) {
@@ -56,7 +58,7 @@ export function AuthProvider({ children }) {
         setCompany(userCompany)
       }
     } catch (error) {
-      const message = getErrorMessage(error)
+      const message = getErrorMessage(error, t('Terjadi kesalahan autentikasi.'))
       preservedSignOutError.current = message
       try {
         await supabase.auth.signOut()
@@ -73,7 +75,7 @@ export function AuthProvider({ children }) {
     } finally {
       if (isActive()) setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -105,10 +107,10 @@ export function AuthProvider({ children }) {
   }, [loadSession])
 
   const signIn = useCallback(async (email, password) => {
-    if (!supabase) throw new Error('Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.')
+    if (!supabase) throw new Error(t('Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.'))
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) throw error
-  }, [])
+  }, [t])
 
   const signOut = useCallback(async () => {
     if (!supabase) return
@@ -117,18 +119,18 @@ export function AuthProvider({ children }) {
   }, [])
 
   const requestPasswordReset = useCallback(async email => {
-    if (!supabase) throw new Error('Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.')
+    if (!supabase) throw new Error(t('Supabase belum dikonfigurasi. Isi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY.'))
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     })
     if (error) throw error
-  }, [])
+  }, [t])
 
   const updatePassword = useCallback(async password => {
-    if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
+    if (!supabase) throw new Error(t('Supabase belum dikonfigurasi.'))
     const { error } = await supabase.auth.updateUser({ password })
     if (error) throw error
-  }, [])
+  }, [t])
 
   const value = useMemo(() => ({
     user,
