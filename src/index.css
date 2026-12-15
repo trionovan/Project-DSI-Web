@@ -145,6 +145,14 @@ button { border: 0; }
 .data-panel { margin-top: 12px; overflow: hidden; }
 .data-panel>.panel-head { min-height: 66px; height: auto; gap: 12px; }
 .data-panel>.panel-head>span { font-size: 10px; letter-spacing: 0; }
+.invoice-detail { display:grid; padding:8px 18px 0; }
+.invoice-detail-line { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:20px; padding:10px 0; border-bottom:1px solid #e8edf3; }
+.invoice-detail-description { min-width:0; display:grid; gap:4px; }
+.invoice-detail-description strong { overflow-wrap:anywhere; color:#40536d; font-size:var(--type-secondary); }
+.invoice-detail-description span { color:#738197; font-size:var(--type-caption); }
+.invoice-detail-subtotal { display:flex; align-items:baseline; gap:8px; color:#748398; white-space:nowrap; }
+.invoice-detail-subtotal>span { font-size:var(--type-secondary); }
+.invoice-detail-subtotal strong { color:#304863; font-size:var(--type-secondary); font-weight:750; }
 .responsive-table { width: 100%; overflow-x: auto; }
 .responsive-table table { width: 100%; min-width: 760px; border-collapse: collapse; }
 .responsive-table th { height: 42px; padding: 0 13px; border-bottom: 1px solid #edf1f5; background: #fbfcfe; color: #8c97a8; font-size: var(--type-caption); font-weight: 400; text-align: left; white-space: nowrap; }
@@ -243,12 +251,19 @@ button { border: 0; }
 .business-data-dialog { width:min(760px,100%); }
 .business-data-dialog>form { padding:18px 24px 22px; }
 .business-data-dialog .business-dialog-error { margin:12px 24px 0;padding:10px 12px;border-radius:6px;background:#fff5f5;color:#a34141;font-size:var(--type-secondary); }
+.business-data-dialog .business-project-delete { margin-right:auto; border:1px solid #f0dada; background:#fff7f7; color:#a94747; box-shadow:none; }
+.business-data-dialog .business-project-delete:hover { border-color:#e8c1c1; background:#ffeded; }
 .business-dialog-section { margin:0 24px 18px;padding-top:14px;border-top:1px solid #edf1f5; }
 .business-dialog-section-title { margin:14px 0 10px;color:#34445d;font-size:var(--type-body); }
 .business-phase-editor { display:grid;gap:7px; }
-.business-phase-row { display:grid;grid-template-columns:minmax(120px,1fr) minmax(130px,.8fr) minmax(130px,.8fr);align-items:center;gap:9px;padding:8px;border:1px solid #edf1f5;border-radius:6px; }
-.business-phase-row strong { color:#536078;font-size:var(--type-secondary); }
+.business-phase-row { display:grid;grid-template-columns:minmax(150px,1fr) minmax(130px,.8fr) minmax(130px,.8fr) 32px;align-items:center;gap:9px;padding:8px;border:1px solid #edf1f5;border-radius:6px; }
+.business-phase-row .business-phase-name { color:#536078;font-size:var(--type-secondary);font-weight:650; }
 .business-phase-row select,.business-phase-row input,.business-inline-form input,.business-inline-form select,.business-dialog-list-row select { min-width:0;min-height:32px;padding:5px 8px;border:1px solid #e2e8f0;border-radius:5px;background:#fff;color:#536078;font-size:var(--type-secondary); }
+.business-phase-row .business-phase-delete { width:32px;height:32px;display:grid;place-items:center;border-radius:5px;background:#fff4f4;color:#b94d4d; }
+.business-phase-row .business-phase-delete:hover { background:#ffe9e9; }
+.business-phase-row .business-phase-delete:disabled,.business-add-phase:disabled { opacity:.5;cursor:not-allowed; }
+.business-add-phase { display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:7px 10px;border:1px solid #dce8f5;border-radius:6px;background:#f3f8fd;color:#2865a7;font-size:var(--type-control);font-weight:650; }
+.business-add-phase:hover { border-color:#bfd4e9;background:#eaf3fb; }
 .business-dialog-list-row { display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f0f3f7;color:#627087;font-size:var(--type-secondary); }
 .business-dialog-list-row span { flex:1; }
 .business-dialog-list-row button,.business-inline-form button { min-width:30px;height:30px;display:grid;place-items:center;border-radius:5px;background:#fff4f4;color:#b94d4d; }
@@ -339,8 +354,8 @@ button { border: 0; }
 @media (max-width: 760px) {
   .business-list-controls { justify-content:flex-start;flex-wrap:wrap;padding:10px 12px; }
   .business-pagination { align-items:flex-start;flex-direction:column;padding:11px 12px; }
-  .business-phase-row { grid-template-columns:1fr 1fr; }
-  .business-phase-row strong { grid-column:1 / -1; }
+  .business-phase-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px; }
+  .business-phase-row .business-phase-name { grid-column:1 / -1; }
   .business-dialog-section { margin-inline:16px; }
   .business-data-dialog>form { padding:16px; }
   .business-data-dialog .business-dialog-error { margin-inline:16px; }
@@ -1663,7 +1678,7 @@ button { border: 0; }
 .customer-page-summary small { display:block; margin-top:4px; color:#687b90; font-size:.84rem; }
 .customer-page-summary>b { padding:8px 11px; border-radius:999px; background:#e5f3ed; color:#267c5d; font-size:.78rem; }
 .customer-projects-page,.customer-services-page,.customer-contracts-page,.customer-billing-page { display:grid; gap:16px; }
-.customer-project-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; }
+.customer-project-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:15px; }
 .customer-project-card { min-width:0; padding:22px; border:1px solid #e2e8ef; border-radius:14px; background:#fff; box-shadow:0 5px 17px rgba(25,54,86,.035); }
 .customer-project-card>header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .customer-project-icon { width:42px; height:42px; display:grid; place-items:center; border-radius:12px; background:#edf4fb; color:#316ca4; }
@@ -1677,6 +1692,25 @@ button { border: 0; }
 .customer-project-card dl>div { min-width:0; display:grid; gap:4px; }
 .customer-project-card dt { color:#8090a2; font-size:.7rem; }
 .customer-project-card dd { margin:0; color:#415872; font-size:.82rem; font-weight:700; overflow-wrap:anywhere; }
+.customer-project-details-toggle { width:100%; min-height:42px; display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:14px; padding:0 12px; border:1px solid #dfe9f3; border-radius:8px; background:#f8fbfe; color:#315f91; font-size:.8rem; font-weight:750; text-align:left; }
+.customer-project-details-toggle:hover { border-color:#c5d8e9; background:#f0f6fc; }
+.customer-project-details-toggle svg { flex:0 0 auto; transition:transform .18s ease; }
+.customer-project-details-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
+.customer-project-details { margin-top:15px; padding-top:14px; border-top:1px solid #edf1f5; }
+.customer-project-details>p { margin:0 0 15px; color:#65778b; font-size:.8rem; line-height:1.55; white-space:pre-wrap; }
+.customer-project-details h3 { margin:0 0 5px; color:#405872; font-size:.82rem; }
+.customer-project-phase-list { display:grid; margin:0; padding:0; list-style:none; }
+.customer-project-phase { display:grid; grid-template-columns:30px minmax(0,1fr) auto; align-items:center; gap:9px; padding:11px 0; border-bottom:1px solid #f0f3f6; }
+.customer-project-phase:last-child { border-bottom:0; }
+.customer-project-phase-marker { width:27px; height:27px; display:grid; place-items:center; border-radius:50%; background:#eef2f6; color:#74849a; font-size:.7rem; font-weight:750; }
+.customer-project-phase.completed .customer-project-phase-marker { background:#e8f5ef; color:#328366; }
+.customer-project-phase.in_progress .customer-project-phase-marker { background:#eaf3fc; color:#2c6eab; }
+.customer-project-phase>div { min-width:0; display:grid; gap:3px; }
+.customer-project-phase>div strong { color:#405872; font-size:.78rem; }
+.customer-project-phase>div span,.customer-project-phase time { color:#7a8b9e; font-size:.7rem; }
+.customer-project-phase>div small { color:#738398; font-size:.69rem; line-height:1.45; }
+.customer-project-phase time { max-width:90px; text-align:right; }
+.customer-project-no-phases { padding:8px 0; color:#7a8b9e; font-size:.78rem; }
 .service-overview { min-height:140px; }
 .service-overview>div:nth-child(2)>span,.contract-summary>div>span { color:#66809a; font-size:.68rem; font-weight:800; letter-spacing:.11em; }
 .service-overview h2,.contract-summary h2 { margin:5px 0; color:#243c59; font-size:1.45rem; }
@@ -1726,6 +1760,23 @@ button { border: 0; }
 .conversation-welcome .primary-button { min-height:44px; border-radius:9px; }
 .consultation-welcome { background:linear-gradient(110deg,#edf5fb,#f9fcff 54%,#eef8f5); }
 .consultation-welcome>span { background:#dcebf7; color:#2d719f; }
+.customer .consultation-center { min-height:620px; grid-template-columns:minmax(260px,310px) minmax(0,1fr); border-color:#dfe7ef; border-radius:16px; box-shadow:0 8px 26px rgba(29,56,86,.055); }
+.customer .consultation-inbox { background:#fbfcfe; }
+.customer .consultation-inbox>header { min-height:82px; padding:16px 18px; }
+.customer .consultation-inbox>header h2 { font-size:1rem; }
+.customer .consultation-inbox>header .primary-button { min-height:40px; height:auto; flex:0 0 auto; padding:0 12px; border-radius:8px; box-shadow:none; font-size:.78rem; }
+.customer .consultation-inbox .portal-empty-state { min-height:210px; padding:22px 16px; }
+.customer .consultation-inbox .portal-empty-state>strong { line-height:1.45; }
+.customer .consultation-inbox .portal-empty-state .primary-button { min-height:42px; margin-top:4px; padding-inline:15px; border-radius:9px; }
+.customer .consultation-thread { background:#fff; }
+.customer .consultation-empty { background:#fbfcfe; }
+.customer .consultation-form-panel { width:calc(100% - 48px); max-width:660px; margin:24px auto; padding:24px; border-color:#e1e8f0; border-radius:14px; box-shadow:0 8px 24px rgba(29,56,86,.045); }
+.customer .consultation-form-panel>header { margin-bottom:20px; }
+.customer .consultation-form-panel>header h2 { font-size:1.15rem; }
+.customer .consultation-form-panel form { gap:15px; }
+.customer .consultation-form-panel input,.customer .consultation-form-panel textarea,.customer .consultation-form-panel select { min-height:44px; padding:10px 12px; border-radius:8px; }
+.customer .consultation-form-panel textarea { min-height:120px; }
+.customer .consultation-form-panel .primary-button { min-height:44px; padding:0 18px; border-radius:9px; }
 .support-welcome { background:linear-gradient(110deg,#f0f4fb,#fff 62%,#fbf5eb); }
 .support-welcome>span { background:#e5ebf7; color:#3d6399; }
 .customer .data-panel { border-color:#e2e8ef; border-radius:14px; box-shadow:0 4px 14px rgba(29,56,86,.025); }
@@ -1751,6 +1802,7 @@ button { border: 0; }
   .customer .portal-topbar { padding-inline:25px; }
   .customer .portal-sidebar { width:225px; }
   .customer .portal-layout { grid-template-columns:225px 1fr; }
+  .customer .consultation-center { grid-template-columns:minmax(245px,280px) minmax(0,1fr); }
   .customer .knowledge-layout { grid-template-columns:minmax(0,1fr) 250px; }
 }
 @media (max-width: 760px) {
@@ -1798,6 +1850,8 @@ button { border: 0; }
   .customer-page-summary>b { margin-left:auto; }
   .customer-project-grid,.customer .service-card-grid { grid-template-columns:minmax(0,1fr); gap:10px; padding:0; }
   .customer-project-card { padding:18px; }
+  .customer-project-phase { grid-template-columns:30px minmax(0,1fr); }
+  .customer-project-phase time { grid-column:2; max-width:none; text-align:left; }
   .customer .service-card { min-height:130px; padding:17px; }
   .service-overview .secondary-button { width:100%; }
   .customer-contract-card { grid-template-columns:42px minmax(0,1fr); gap:10px; padding:14px; }
@@ -1816,6 +1870,12 @@ button { border: 0; }
   .conversation-welcome>span { width:41px; height:41px; }
   .conversation-welcome>div { flex-basis:calc(100% - 58px); }
   .conversation-welcome .primary-button { width:100%; }
+  .customer .consultation-center { min-height:0; grid-template-columns:minmax(0,1fr); border-radius:13px; }
+  .customer .consultation-center.mobile-detail { min-height:420px; }
+  .customer .consultation-center.mobile-detail.creating { height:auto; min-height:0; max-height:none; }
+  .customer .consultation-inbox>header { padding:14px; }
+  .customer .consultation-form-panel { width:calc(100% - 24px); margin:12px auto; padding:19px 16px; }
+  .customer .consultation-form-panel .primary-button { width:100%; }
   .customer .knowledge-layout { grid-template-columns:minmax(0,1fr); }
   .customer .knowledge-search { min-height:56px; padding-inline:14px; }
   .customer .knowledge-search input { height:52px; font-size:16px; }

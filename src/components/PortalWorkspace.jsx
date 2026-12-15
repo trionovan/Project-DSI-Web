@@ -302,7 +302,7 @@ function InvoiceTable({ invoices, customer = false, canReviewPayments = false, r
   return <DataTable label="Daftar invoice"><table><thead><tr><th>Nomor invoice</th>{!customer && <th>Perusahaan</th>}<th>Tanggal terbit</th><th>Jatuh tempo</th><th>Jumlah</th><th>Status</th><th>Detail</th>{hasActions && <th>Tindakan</th>}</tr></thead><tbody>{invoices.map(item => {
     const payments = item.payments || []
     const pendingPayment = payments.find(payment => payment.status === 'submitted')
-    return <Fragment key={item.id}><tr><td data-label="Nomor invoice"><b>{item.number}</b></td>{!customer && <td data-label="Perusahaan">{item.company?.name || '—'}</td>}<td data-label="Tanggal terbit">{formatBusinessDate(item.issue_date)}</td><td data-label="Jatuh tempo">{formatBusinessDate(item.due_date)}</td><td data-label="Jumlah">{formatCurrency(item.total)}</td><td data-label="Status"><StatusBadge status={item.status} label={statusLabel(item.status)} /></td><td data-label="Detail"><button className="table-action" onClick={() => setExpandedInvoiceId(current => current === item.id ? '' : item.id)}>{expandedInvoiceId === item.id ? 'Tutup' : 'Rincian'}</button></td>{hasActions && <td data-label="Tindakan">{customer && ['unpaid', 'overdue'].includes(item.status) ? <button className="table-action" onClick={() => onUploadProof(item)}>Kirim bukti</button> : canReviewPayments && pendingPayment ? <button className="table-action" disabled={reviewBusyId === pendingPayment.id} onClick={() => onReviewPayment(pendingPayment, 'verified')}>{reviewBusyId === pendingPayment.id ? 'Menyimpan...' : 'Verifikasi'}</button> : '—'}</td>}</tr>{expandedInvoiceId === item.id && <tr className="table-detail-row"><td colSpan={customer ? 7 : hasActions ? 8 : 7}><div className="invoice-detail">{(item.items || []).length ? item.items.map(line => <div key={line.id}><span>{line.description} · {line.qty} × {formatCurrency(line.unit_price)}</span><strong>{formatCurrency(line.subtotal)}</strong></div>) : <span>Tidak ada rincian item.</span>}</div><div className="payment-history"><strong>Riwayat transaksi</strong>{payments.length ? payments.map(payment => <article key={payment.id}><div><span>{statusLabel(payment.status)} · {payment.method.replaceAll('_', ' ')} · {formatBusinessDate(payment.created_at)}</span><small>{payment.notes || (payment.verified_at ? `Diproses ${formatBusinessDate(payment.verified_at)}` : '')}</small></div><div className="row-actions"><button className="table-action" onClick={() => onDownloadProof(payment.proof_file_path)}>Bukti</button>{canReviewPayments && payment.status === 'submitted' && <><button className="table-action" disabled={reviewBusyId === payment.id} onClick={() => onReviewPayment(payment, 'verified')}>Verifikasi</button><button className="table-action danger-action" disabled={reviewBusyId === payment.id} onClick={() => onReviewPayment(payment, 'rejected')}>Tolak</button></>}</div></article>) : <span>Belum ada transaksi pembayaran.</span>}</div></td></tr>}</Fragment>
+    return <Fragment key={item.id}><tr><td data-label="Nomor invoice"><b>{item.number}</b></td>{!customer && <td data-label="Perusahaan">{item.company?.name || '—'}</td>}<td data-label="Tanggal terbit">{formatBusinessDate(item.issue_date)}</td><td data-label="Jatuh tempo">{formatBusinessDate(item.due_date)}</td><td data-label="Jumlah">{formatCurrency(item.total)}</td><td data-label="Status"><StatusBadge status={item.status} label={statusLabel(item.status)} /></td><td data-label="Detail"><button className="table-action" onClick={() => setExpandedInvoiceId(current => current === item.id ? '' : item.id)}>{expandedInvoiceId === item.id ? 'Tutup' : 'Rincian'}</button></td>{hasActions && <td data-label="Tindakan">{customer && ['unpaid', 'overdue'].includes(item.status) ? <button className="table-action" onClick={() => onUploadProof(item)}>Kirim bukti</button> : canReviewPayments && pendingPayment ? <button className="table-action" disabled={reviewBusyId === pendingPayment.id} onClick={() => onReviewPayment(pendingPayment, 'verified')}>{reviewBusyId === pendingPayment.id ? 'Menyimpan...' : 'Verifikasi'}</button> : '—'}</td>}</tr>{expandedInvoiceId === item.id && <tr className="table-detail-row"><td colSpan={customer ? 7 : hasActions ? 8 : 7}><div className="invoice-detail">{(item.items || []).length ? item.items.map(line => <article className="invoice-detail-line" key={line.id}><div className="invoice-detail-description"><strong>{line.description}</strong><span>{line.qty} × {formatCurrency(line.unit_price)}</span></div><div className="invoice-detail-subtotal"><span>=</span><strong>{formatCurrency(line.subtotal)}</strong></div></article>) : <span>Tidak ada rincian item.</span>}</div><div className="payment-history"><strong>Riwayat transaksi</strong>{payments.length ? payments.map(payment => <article key={payment.id}><div><span>{statusLabel(payment.status)} · {payment.method.replaceAll('_', ' ')} · {formatBusinessDate(payment.created_at)}</span><small>{payment.notes || (payment.verified_at ? `Diproses ${formatBusinessDate(payment.verified_at)}` : '')}</small></div><div className="row-actions"><button className="table-action" onClick={() => onDownloadProof(payment.proof_file_path)}>Bukti</button>{canReviewPayments && payment.status === 'submitted' && <><button className="table-action" disabled={reviewBusyId === payment.id} onClick={() => onReviewPayment(payment, 'verified')}>Verifikasi</button><button className="table-action danger-action" disabled={reviewBusyId === payment.id} onClick={() => onReviewPayment(payment, 'rejected')}>Tolak</button></>}</div></article>) : <span>Belum ada transaksi pembayaran.</span>}</div></td></tr>}</Fragment>
   })}</tbody></table></DataTable>
 }
 
@@ -352,10 +352,23 @@ function projectPhaseDescription(name = '') {
   return 'Tim menyelesaikan tahap ini dan menyiapkan langkah berikutnya.'
 }
 
+function projectPhaseStatusLabel(status) {
+  return ({
+    pending: 'Belum dimulai',
+    in_progress: 'Sedang berjalan',
+    completed: 'Selesai',
+    blocked: 'Terhambat',
+  })[status] || statusLabel(status)
+}
+
 function CustomerProjectCards({ projects }) {
+  const [expandedProjectId, setExpandedProjectId] = useState('')
   if (!projects.length) return <EmptyState icon={BriefcaseBusiness} title="Belum ada proyek" description="Proyek implementasi akan tampil di sini setelah dimulai." />
   return <div className="customer-project-grid">{projects.map(project => {
     const progress = Math.max(0, Math.min(100, Number(project.progress_percent) || 0))
+    const phases = [...(project.phases || [])].sort((left, right) => left.sort_order - right.sort_order)
+    const detailsOpen = expandedProjectId === project.id
+    const detailsId = `customer-project-details-${project.id}`
     return <article className="customer-project-card" key={project.id}>
       <header><span className="customer-project-icon"><BriefcaseBusiness size={19} /></span><StatusBadge status={project.status} label={statusLabel(project.status)} /></header>
       <h2>{project.name}</h2>
@@ -363,6 +376,20 @@ function CustomerProjectCards({ projects }) {
       <div className="customer-project-progress-label"><span>Progres saat ini</span><strong>{progress}%</strong></div>
       <div className="customer-project-progress"><i style={{ width: `${progress}%` }} /></div>
       <dl><div><dt>Tahap</dt><dd>{readableProjectPhase(project.current_phase)}</dd></div><div><dt>Target selesai</dt><dd>{formatBusinessDate(project.target_date)}</dd></div></dl>
+      <button type="button" className="customer-project-details-toggle" aria-expanded={detailsOpen} aria-controls={detailsOpen ? detailsId : undefined} onClick={() => setExpandedProjectId(detailsOpen ? '' : project.id)}>
+        {detailsOpen ? 'Tutup detail' : 'Detail proyek'}<ChevronDown size={16} />
+      </button>
+      {detailsOpen && <section id={detailsId} className="customer-project-details" aria-label={`Detail proyek ${project.name}`}>
+        {project.description && <p>{project.description}</p>}
+        <h3>Tahapan implementasi</h3>
+        {phases.length
+          ? <ol className="customer-project-phase-list">{phases.map((phase, index) => <li className={`customer-project-phase ${phase.status}`} key={phase.id}>
+            <span className="customer-project-phase-marker">{phase.status === 'completed' ? <CircleCheck size={16} /> : index + 1}</span>
+            <div><strong>{readableProjectPhase(phase.name)}</strong><span>{projectPhaseStatusLabel(phase.status)}</span><small>{projectPhaseDescription(phase.name)}</small></div>
+            <time>{phase.due_date ? formatBusinessDate(phase.due_date) : 'Belum dijadwalkan'}</time>
+          </li>)}</ol>
+          : <p className="customer-project-no-phases">Tahapan proyek belum tersedia.</p>}
+      </section>}
     </article>
   })}</div>
 }
@@ -936,11 +963,16 @@ export default function PortalWorkspace({ profile, company, roleLabel, path, sea
       setApprovalBusyId('')
     }
   }
-  const handleBusinessDialogSaved = async () => {
+  const handleBusinessDialogSaved = async result => {
     const refreshed = await refreshBusinessData()
-    if (!refreshed) throw new Error('Data berhasil dikirim, tetapi daftar terbaru gagal dimuat. Coba muat ulang data.')
+    if (!refreshed) {
+      const message = result === 'deleted'
+        ? 'Proyek berhasil dihapus, tetapi daftar terbaru gagal dimuat. Coba muat ulang data.'
+        : 'Data berhasil dikirim, tetapi daftar terbaru gagal dimuat. Coba muat ulang data.'
+      throw new Error(message)
+    }
     await refreshAdminDashboard()
-    notify('Data berhasil disimpan.')
+    notify(result === 'deleted' ? 'Proyek berhasil dihapus.' : 'Data berhasil disimpan.')
   }
   const handleSubmitPayment = async payment => {
     if (!paymentInvoice) return

@@ -3,8 +3,11 @@ import { Plus, Trash2, X } from 'lucide-react'
 import {
   addBusinessProjectMember,
   createBusinessInvoice,
+  createBusinessPhase,
   createBusinessProject,
   createBusinessTask,
+  deleteBusinessPhase,
+  deleteBusinessProject,
   deleteBusinessTask,
   removeBusinessProjectMember,
   updateBusinessPhase,
@@ -12,6 +15,7 @@ import {
   updateBusinessTask,
 } from '../services/businessService'
 import { formatCurrencyForLanguage, useI18n } from '../i18n.jsx'
+import { ConfirmDialog } from './PortalUI'
 
 const phaseStatuses = [
   ['pending', 'Belum dimulai'],
@@ -29,7 +33,12 @@ function BusinessDataDialog({ mode, project, businessData, profile, onClose, onS
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [phases, setPhases] = useState(() => project?.phases || [])
+  const [confirmProjectDelete, setConfirmProjectDelete] = useState(false)
+  const [phases, setPhases] = useState(() => [...(project?.phases || [])]
+    .sort((left, right) => left.sort_order - right.sort_order)
+    .map(phase => ({ ...phase, draftKey: null })))
+  const [removedPhaseIds, setRemovedPhaseIds] = useState([])
+  const [phaseDraftSequence, setPhaseDraftSequence] = useState(0)
   const [taskTitle, setTaskTitle] = useState('')
   const [taskAssigneeId, setTaskAssigneeId] = useState('')
   const [taskDueDate, setTaskDueDate] = useState('')
@@ -47,12 +56,38 @@ function BusinessDataDialog({ mode, project, businessData, profile, onClose, onS
   )
   const invoiceTotal = items.reduce((sum, item) => sum + Number(item.qty || 0) * Number(item.unit_price || 0), 0)
 
-  const runAction = async action => {
+  const addPhase = () => {
+    const sortOrder = Math.max(0, ...phases.map(phase => phase.sort_order)) + 1
+    setPhases(current => [...current, {
+      id: null,
+      draftKey: phaseDraftSequence,
+      name: '',
+      sort_order: sortOrder,
+      status: 'pending',
+      due_date: null,
+    }])
+    setPhaseDraftSequence(current => current + 1)
+  }
+
+  const updatePhase = (phase, changes) => {
+    setPhases(current => current.map(item => (
+      item.id ? item.id === phase.id : item.draftKey === phase.draftKey
+    ) ? { ...item, ...changes } : item))
+  }
+
+  const removePhase = phase => {
+    setPhases(current => current.filter(item => (
+      item.id ? item.id !== phase.id : item.draftKey !== phase.draftKey
+    )))
+    if (phase.id) setRemovedPhaseIds(current => [...current, phase.id])
+  }
+
+  const runAction = async (action, result) => {
     setBusy(true)
     setError('')
     try {
       await action()
-      await onSaved()
+      await onSaved(result)
     } catch (actionError) {
       setError(actionError?.message || t('Gagal menyimpan data. Coba lagi.'))
       setBusy(false)
@@ -91,11 +126,37 @@ function BusinessDataDialog({ mode, project, businessData, profile, onClose, onS
     }
     const saved = await runAction(async () => {
       await updateBusinessProject(project.id, projectChanges)
+      for (const phaseId of removedPhaseIds) {
+        const removed = await deleteBusinessPhase(phaseId)
+        if (!removed) throw new Error(t('Tahap tidak ditemukan atau tidak punya izin untuk menghapusnya.'))
+        setRemovedPhaseIds(current => current.filter(id => id !== phaseId))
+      }
       for (const phase of phases) {
-        await updateBusinessPhase(phase.id, phase.status, phase.due_date)
+        const phaseChanges = {
+          name: phase.name.trim(),
+          status: phase.status,
+          due_date: phase.due_date || null,
+        }
+        if (phase.id) {
+          await updateBusinessPhase(phase.id, phaseChanges)
+        } else {
+          const id = await createBusinessPhase(project.id, { ...phaseChanges, sort_order: phase.sort_order })
+          setPhases(current => current.map(item => (
+            item.draftKey === phase.draftKey ? { ...item, id } : item
+          )))
+        }
       }
     })
     if (saved) onClose()
+  }
+
+  const removeProject = async () => {
+    setConfirmProjectDelete(false)
+    const deleted = await runAction(async () => {
+      const removed = await deleteBusinessProject(project.id)
+      if (!removed) throw new Error(t('Proyek tidak ditemukan atau tidak punya izin untuk menghapusnya.'))
+    }, 'deleted')
+    if (deleted) onClose()
   }
 
   const saveInvoice = async event => {
@@ -184,12 +245,14 @@ function BusinessDataDialog({ mode, project, businessData, profile, onClose, onS
           <div className="form-row"><label>{t('Status')}<select name="status" defaultValue={project.status}><option value="active">{t('Berjalan')}</option><option value="on_hold">{t('Ditahan')}</option><option value="completed">{t('Selesai')}</option><option value="cancelled">{t('Dibatalkan')}</option></select></label><label>{t('Target selesai')}<input name="target_date" type="date" defaultValue={toInputDate(project.target_date)} /></label></div>
           <div className="form-row"><label>{t('Tanggal mulai')}<input name="start_date" type="date" defaultValue={toInputDate(project.start_date)} /></label>{!isProjectManager && <label>{t('Project manager')}<select name="project_manager_id" defaultValue={project.project_manager_id || ''}><option value="">{t('Belum ditentukan')}</option>{businessData.assignees.map(member => <option key={member.id} value={member.id}>{member.full_name} · {t(member.role.replaceAll('_', ' '))}</option>)}</select></label>}</div>
           <h3 className="business-dialog-section-title">{t('Tahapan proyek')}</h3>
-          <div className="business-phase-editor">{phases.map((phase, index) => <div key={phase.id} className="business-phase-row">
-            <strong>{phase.sort_order}. {t(phase.name)}</strong>
-            <select aria-label={t('Status {phase}', { phase: t(phase.name) })} value={phase.status} onChange={event => setPhases(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, status: event.target.value, completed_at: event.target.value === 'completed' ? new Date().toISOString() : null } : item))}>{phaseStatuses.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select>
-            <input aria-label={t('Batas waktu {phase}', { phase: t(phase.name) })} type="date" value={toInputDate(phase.due_date)} onChange={event => setPhases(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, due_date: event.target.value || null } : item))} />
+          <div className="business-phase-editor">{phases.map((phase, index) => <div key={phase.id || `new-${phase.draftKey}`} className="business-phase-row">
+            <input className="business-phase-name" aria-label={t('Nama tahap nomor {number}', { number: index + 1 })} placeholder={t('Nama tahap')} value={phase.name} onChange={event => updatePhase(phase, { name: event.target.value })} maxLength="120" required disabled={busy} />
+            <select aria-label={t('Status {phase}', { phase: phase.name || index + 1 })} value={phase.status} onChange={event => updatePhase(phase, { status: event.target.value })} disabled={busy}>{phaseStatuses.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select>
+            <input className="business-phase-date" aria-label={t('Batas waktu {phase}', { phase: phase.name || index + 1 })} type="date" value={toInputDate(phase.due_date)} onChange={event => updatePhase(phase, { due_date: event.target.value || null })} disabled={busy} />
+            <button type="button" className="business-phase-delete" aria-label={t('Hapus tahap {phase}', { phase: phase.name || index + 1 })} onClick={() => removePhase(phase)} disabled={busy}><Trash2 size={14} /></button>
           </div>)}</div>
-          <footer><button type="button" className="secondary-button" onClick={onClose}>{t('Batal')}</button><button type="submit" className="primary-button" disabled={busy}>{busy ? t('Menyimpan...') : t('Simpan proyek')}</button></footer>
+          <button type="button" className="business-add-phase" onClick={addPhase} disabled={busy}><Plus size={14} />{t('Tambah tahap')}</button>
+          <footer><button type="button" className="secondary-button business-project-delete" onClick={() => setConfirmProjectDelete(true)} disabled={busy}><Trash2 size={14} />{t('Hapus proyek')}</button><button type="button" className="secondary-button" onClick={onClose}>{t('Batal')}</button><button type="submit" className="primary-button" disabled={busy}>{busy ? t('Menyimpan...') : t('Simpan proyek')}</button></footer>
         </form>
 
         <section className="business-dialog-section">
@@ -236,6 +299,15 @@ function BusinessDataDialog({ mode, project, businessData, profile, onClose, onS
         <footer><button type="button" className="secondary-button" onClick={onClose}>{t('Batal')}</button><button type="submit" className="primary-button" disabled={busy}>{busy ? t('Menyimpan...') : t('Buat invoice')}</button></footer>
       </form>}
     </section>
+    {confirmProjectDelete && <ConfirmDialog
+      title={t('Konfirmasi hapus proyek', { name: project.name })}
+      description={t('Penghapusan proyek permanen', { name: project.name })}
+      confirmLabel={t('Hapus proyek')}
+      cancelLabel={t('Batal')}
+      busy={busy}
+      onCancel={() => setConfirmProjectDelete(false)}
+      onConfirm={() => void removeProject()}
+    />}
   </div>
 }
 

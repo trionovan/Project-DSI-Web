@@ -106,16 +106,56 @@ export async function updateBusinessProject(projectId, changes) {
   if (error) throw error
 }
 
-export async function updateBusinessPhase(phaseId, status, dueDate) {
+export async function deleteBusinessProject(projectId) {
+  const { data, error } = await getClient()
+    .from('projects')
+    .delete()
+    .eq('id', projectId)
+    .select('id')
+    .maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
+
+export async function createBusinessPhase(projectId, phase) {
+  const { data, error } = await getClient()
+    .from('project_phases')
+    .insert({
+      project_id: projectId,
+      name: phase.name,
+      sort_order: phase.sort_order,
+      status: phase.status,
+      due_date: phase.due_date || null,
+      completed_at: phase.status === 'completed' ? new Date().toISOString() : null,
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+  return data.id
+}
+
+export async function updateBusinessPhase(phaseId, phase) {
   const { error } = await getClient()
     .from('project_phases')
     .update({
-      status,
-      due_date: dueDate || null,
-      completed_at: status === 'completed' ? new Date().toISOString() : null,
+      name: phase.name,
+      status: phase.status,
+      due_date: phase.due_date || null,
+      completed_at: phase.status === 'completed' ? new Date().toISOString() : null,
     })
     .eq('id', phaseId)
   if (error) throw error
+}
+
+export async function deleteBusinessPhase(phaseId) {
+  const { data, error } = await getClient()
+    .from('project_phases')
+    .delete()
+    .eq('id', phaseId)
+    .select('id')
+    .maybeSingle()
+  if (error) throw error
+  return Boolean(data)
 }
 
 export async function createBusinessTask({ projectId, title, assigneeId, dueDate }) {
