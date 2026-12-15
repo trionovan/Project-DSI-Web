@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Bell, Download, MessageCircle, Paperclip, Send, X } from 'lucide-react'
+import { ArrowLeft, Bell, Download, MessageCircle, Paperclip, Search, Send, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import {
   assignConsultation,
@@ -18,6 +18,7 @@ import {
 } from '../services/messagingService'
 import { portalPagePath } from '../utils/portalRoutes'
 import { formatDateForLanguage, formatRelativeForLanguage, useI18n } from '../i18n.jsx'
+import { EmptyState, FormField, Skeleton, StatusBadge } from './PortalUI'
 
 const statusLabels = {
   new: 'Baru',
@@ -165,6 +166,8 @@ export default function ConsultationCenter({ profile, role, search = '', convers
   const [notice, setNotice] = useState('')
   const [body, setBody] = useState('')
   const [files, setFiles] = useState([])
+  const [conversationQuery, setConversationQuery] = useState('')
+  const [conversationStatus, setConversationStatus] = useState('all')
   const selected = useMemo(() => conversations.find(conversation =>
     conversation.id === initialConversationId
     || conversation.consultation_request_id === initialConversationId
@@ -173,6 +176,13 @@ export default function ConsultationCenter({ profile, role, search = '', convers
   const selectedId = selected?.id || ''
   const messagesLoading = Boolean(selectedId && loadedConversationId !== selectedId)
   const newRequestsCount = useMemo(() => conversations.filter(conversation => conversation.request?.status === 'new').length, [conversations])
+  const visibleConversations = useMemo(() => {
+    const normalizedQuery = conversationQuery.trim().toLocaleLowerCase('id')
+    return conversations
+      .filter(conversation => conversationStatus === 'all' || (conversation.request?.status || 'message') === conversationStatus)
+      .filter(conversation => !normalizedQuery || `${conversation.subject} ${conversation.company?.name || ''} ${conversation.request?.requester?.full_name || ''}`.toLocaleLowerCase('id').includes(normalizedQuery))
+      .sort((left, right) => new Date(right.last_message_at || right.created_at || 0).getTime() - new Date(left.last_message_at || left.created_at || 0).getTime())
+  }, [conversationQuery, conversationStatus, conversations])
 
   const refreshConversations = useCallback(async () => {
     const result = await listConversations(profile.id)
@@ -383,17 +393,25 @@ export default function ConsultationCenter({ profile, role, search = '', convers
   const activeMobileView = initialConversationId || initialRequestId ? 'detail' : mobileView
 
   const currentMobileView = creating ? 'detail' : activeMobileView
+  const displayError = /failed to fetch|networkerror|network request failed/i.test(error)
+    ? t('Gagal memuat data. Periksa koneksi lalu coba lagi.')
+    : error
 
   return <section className={`consultation-center mobile-${currentMobileView} ${creating ? 'creating' : ''}`} aria-label={t('Konsultasi dan pesan')}>
     <aside className="consultation-inbox">
       <header><div><span>{customer ? t('RIWAYAT KONSULTASI') : t('INBOX PELANGGAN')}</span><h2>{customer ? t('Percakapan') : t('Permintaan & pesan')}</h2></div>{customer && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate?.(portalPagePath(role, 'Konsultasi')) }}>{t('Ajukan konsultasi')}</button>}</header>
-      {loading && <p className="consultation-state">{t('Memuat percakapan...')}</p>}
-      {!loading && !conversations.length && <p className="consultation-state">{customer ? t('Belum ada konsultasi.') : t('Belum ada permintaan atau percakapan yang dapat diakses.')}</p>}
-      <div className="consultation-list">{conversations.map(conversation => <button key={conversation.id} className={`consultation-list-item ${selectedId === conversation.id ? 'active' : ''}`} onClick={() => void openConversation(conversation)}>
+      {!!conversations.length && <div className="conversation-list-controls">
+        <label><Search size={16} aria-hidden="true" /><input value={conversationQuery} onChange={event => setConversationQuery(event.target.value)} placeholder={t('Cari percakapan...')} aria-label={t('Cari percakapan')} /></label>
+        <select value={conversationStatus} onChange={event => setConversationStatus(event.target.value)} aria-label={t('Filter konsultasi berdasarkan status')}><option value="all">{t('Semua status')}</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}<option value="message">{t('Pesan')}</option></select>
+      </div>}
+      {loading && <Skeleton rows={4} label={t('Memuat percakapan...')} />}
+      {!loading && !conversations.length && <EmptyState icon={MessageCircle} title={customer ? t('Belum ada konsultasi.') : t('Belum ada permintaan atau percakapan yang dapat diakses.')} description={customer ? t('Ajukan konsultasi untuk menghubungi tim kami dan lanjutkan percakapan di sini.') : ''} action={customer && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate?.(`${portalPagePath(role, 'Konsultasi')}?new=consultation`) }}>{t('Ajukan konsultasi')}</button>} />}
+      {!loading && conversations.length > 0 && !visibleConversations.length && <EmptyState icon={Search} title={t('Percakapan tidak ditemukan')} description={t('Ubah kata pencarian atau filter status.')} />}
+      <div className="consultation-list">{visibleConversations.map(conversation => <button key={conversation.id} className={`consultation-list-item ${selectedId === conversation.id ? 'active' : ''}`} onClick={() => void openConversation(conversation)}>
         <span className="consultation-company">{conversation.company?.name || t('Perusahaan')}</span>
         <strong>{conversation.subject}</strong>
         <small>{conversation.request?.requester?.full_name || conversation.last_message_at && formatDate(conversation.last_message_at)}</small>
-        <span className={`status-badge ${conversation.request?.status === 'resolved' || conversation.request?.status === 'closed' ? 'paid' : 'in-progress'}`}>{t(statusLabels[conversation.request?.status] || 'Pesan')}</span>
+        <StatusBadge status={conversation.request?.status || 'in_progress'} label={t(statusLabels[conversation.request?.status] || 'Pesan')} />
         {conversation.unread_count > 0 && <b className="consultation-unread">{conversation.unread_count}</b>}
       </button>)}</div>
       {!customer && isAdmin && <small className="consultation-unread-summary">{t('{count} permintaan baru belum dibaca', { count: newRequestsCount })}</small>}
@@ -404,10 +422,10 @@ export default function ConsultationCenter({ profile, role, search = '', convers
       {creating && customer && <div className="consultation-form-panel">
         <header><div><span>{t('PERMINTAAN BARU')}</span><h2>{t('Jadwalkan konsultasi')}</h2></div><button onClick={returnToInbox} aria-label={t('Tutup formulir')}><X size={18} /></button></header>
         <form onSubmit={createRequest}>
-          <label>{t('Subjek')}<input name="subject" required maxLength="200" placeholder={t('Contoh: Implementasi modul warehouse')} /></label>
-          <label>{t('Kategori')}<select name="category" required defaultValue="Implementasi"><option>{t('Implementasi')}</option><option>{t('Produk')}</option><option>{t('Teknis')}</option><option>{t('Billing')}</option><option>{t('Lainnya')}</option></select></label>
-          <label>{t('Jadwal yang diinginkan (opsional)')}<input name="preferred_schedule" type="datetime-local" /></label>
-          <label>{t('Detail kebutuhan')}<textarea name="description" rows="5" required maxLength="10000" placeholder={t('Ceritakan kebutuhan atau pertanyaan Anda')} /></label>
+          <FormField label={t('Subjek')}><input name="subject" required maxLength="200" placeholder={t('Contoh: Implementasi modul warehouse')} /></FormField>
+          <FormField label={t('Kategori')}><select name="category" required defaultValue="Implementasi"><option>{t('Implementasi')}</option><option>{t('Produk')}</option><option>{t('Teknis')}</option><option>{t('Billing')}</option><option>{t('Lainnya')}</option></select></FormField>
+          <FormField label={t('Jadwal yang diinginkan (opsional)')}><input name="preferred_schedule" type="datetime-local" /></FormField>
+          <FormField label={t('Detail kebutuhan')}><textarea name="description" rows="5" required maxLength="10000" placeholder={t('Ceritakan kebutuhan atau pertanyaan Anda')} /></FormField>
           <button className="primary-button" type="submit" disabled={submitting}>{submitting ? t('Mengirim...') : t('Kirim permintaan')}</button>
         </form>
       </div>}
@@ -435,6 +453,6 @@ export default function ConsultationCenter({ profile, role, search = '', convers
         </form>
       </>}
     </div>
-    {(error || notice) && <div className={`consultation-feedback ${error ? 'error' : 'success'}`} role={error ? 'alert' : 'status'}>{error || notice}<button onClick={() => { setError(''); setNotice('') }} aria-label={t('Tutup')}><X size={14} /></button></div>}
+    {(error || notice) && <div className={`consultation-feedback ${error ? 'error' : 'success'}`} role={error ? 'alert' : 'status'}>{displayError || notice}<button onClick={() => { setError(''); setNotice('') }} aria-label={t('Tutup')}><X size={14} /></button></div>}
   </section>
 }
