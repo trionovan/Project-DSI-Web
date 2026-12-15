@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity, ArrowRight, BarChart3, BriefcaseBusiness, CalendarDays, ChevronDown,
   ChevronRight, CircleCheck, CircleDollarSign, Clock3, FileText, Inbox,
@@ -11,7 +11,7 @@ import PaymentProofDialog from './PaymentProofDialog'
 import SupportCenter from './SupportCenter'
 import CustomerKnowledgeBase from './CustomerKnowledgeBase'
 import {
-  ConfirmDialog, DataTable, EmptyState, ErrorState, PageHeader, Skeleton, StatCard, StatusBadge, Toast,
+  ConfirmDialog, DataTable, EmptyState, ErrorState, FilterBar, PageHeader, Skeleton, StatCard, StatusBadge, Toast,
 } from './PortalUI'
 import { getPortalRoute, portalPagePath } from '../utils/portalRoutes'
 import {
@@ -175,36 +175,106 @@ function ActivityFeed({ items, loading, error, emptyText = 'Belum ada aktivitas 
   </article>)}</div>
 }
 
-function BusinessListControls({ status, onStatusChange, statuses, sortLabel, sortOrder, onSortChange, query, onQueryChange, searchPlaceholder = 'Cari data...' }) {
-  return <div className="business-list-controls">
-    {onQueryChange && <label className="business-search"><Search size={16} aria-hidden="true" /><input value={query} onChange={event => onQueryChange(event.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />{query && <button type="button" onClick={() => onQueryChange('')} aria-label="Hapus pencarian"><X size={15} /></button>}</label>}
-    {statuses.length > 0 && <label>Filter status<select aria-label="Filter status" value={status} onChange={event => onStatusChange(event.target.value)}><option value="all">Semua status</option>{statuses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>}
-    <label>Urutkan<select aria-label="Urutkan data" value={sortOrder} onChange={event => onSortChange(event.target.value)}><option value="asc">{sortLabel[0]}</option><option value="desc">{sortLabel[1]}</option></select></label>
-  </div>
+const superAdminPermissionRows = [
+  { label: 'Membuat dan mengelola proyek', roles: ['super_admin', 'admin', 'project_manager'] },
+  { label: 'Membuat invoice', roles: ['super_admin', 'admin', 'finance'] },
+  { label: 'Memverifikasi pembayaran', roles: ['super_admin', 'admin', 'finance'] },
+  { label: 'Menangani tiket support', roles: ['super_admin', 'admin', 'technical_support'] },
+]
+
+function displayRole(role) {
+  return ({
+    super_admin: 'Super Admin',
+    admin: 'Admin',
+    finance: 'Finance',
+    project_manager: 'Project Manager',
+    technical_support: 'Technical Support',
+  })[role] || role.replaceAll('_', ' ')
 }
 
-function FilterBar({ status, onStatusChange, statuses, sortLabel, sortOrder, onSortChange, query, onQueryChange, searchPlaceholder }) {
-  return <div className="customer-filter-bar">
-    <label className="customer-filter-search">
-      <Search size={16} aria-hidden="true" />
-      <input value={query} onChange={event => onQueryChange(event.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
-      {query && <button type="button" onClick={() => onQueryChange('')} aria-label="Hapus pencarian"><X size={15} /></button>}
-    </label>
-    <label className="customer-filter-select">
-      <select aria-label="Filter status" value={status} onChange={event => onStatusChange(event.target.value)}>
-        <option value="all">Semua status</option>
-        {statuses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-      </select>
-      <ChevronDown size={16} aria-hidden="true" />
-    </label>
-    <label className="customer-filter-select">
-      <select aria-label="Urutkan data" value={sortOrder} onChange={event => onSortChange(event.target.value)}>
-        <option value="asc">Urutkan: {sortLabel[0]}</option>
-        <option value="desc">Urutkan: {sortLabel[1]}</option>
-      </select>
-      <ChevronDown size={16} aria-hidden="true" />
-    </label>
-  </div>
+function SuperAdminPanel({ businessData, adminDashboard, loading, error, onRetry }) {
+  const [query, setQuery] = useState('')
+  const [roleFilter, setRoleFilter] = useState('all')
+  const [sortOrder, setSortOrder] = useState('asc')
+  const staffRoles = useMemo(() => [...new Set(businessData.assignees.map(person => person.role))]
+    .sort((left, right) => left.localeCompare(right, 'id'))
+    .map(role => ({ value: role, label: displayRole(role) })), [businessData.assignees])
+  const visibleStaff = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase('id')
+    return businessData.assignees
+      .filter(person => roleFilter === 'all' || person.role === roleFilter)
+      .filter(person => !normalized || `${person.full_name} ${displayRole(person.role)}`.toLocaleLowerCase('id').includes(normalized))
+      .sort((left, right) => {
+        const comparison = String(left.full_name || '').localeCompare(String(right.full_name || ''), 'id')
+        return sortOrder === 'desc' ? -comparison : comparison
+      })
+  }, [businessData.assignees, query, roleFilter, sortOrder])
+  const activityItems = adminDashboard?.activity || []
+  const attentionCount = adminDashboard
+    ? (adminDashboard.newConsultationCount || 0)
+      + (adminDashboard.activeTicketCount || 0)
+      + (businessData.invoices.filter(invoice => invoice.status === 'pending_verification').length)
+      + businessData.approvals.filter(approval => approval.status === 'pending').length
+      + businessData.projects.filter(project => ['active', 'on_hold'].includes(project.status) && project.target_date && project.target_date < currentDate).length
+    : 0
+
+  return <section className="super-admin-panel">
+    <header className="super-admin-heading"><div><span>PUSAT KONTROL</span><h2>Ringkasan akses dan tenant</h2><p>Data yang tersedia di workspace ini, tanpa mengubah akun atau hak akses.</p></div><ShieldCheck size={23} /></header>
+    {loading && <Skeleton rows={3} label="Memuat ringkasan super admin" />}
+    {!loading && error && <ErrorState message="Ringkasan Super Admin gagal dimuat. Periksa koneksi lalu coba lagi." onRetry={onRetry} />}
+    {!loading && !error && <>
+      <div className="super-admin-stats">
+        <article><span><Users size={18} /></span><div><small>Staf aktif</small><strong>{businessData.assignees.length}</strong><p>Dapat ditugaskan ke pekerjaan.</p></div></article>
+        <article><span><BriefcaseBusiness size={18} /></span><div><small>Perusahaan aktif</small><strong>{businessData.companies.length}</strong><p>Tenant yang tampil pada data workspace.</p></div></article>
+        <article className="unavailable"><span><Clock3 size={18} /></span><div><small>Akun menunggu aktivasi</small><strong>—</strong><p>Status aktivasi tidak tersedia di data ini.</p></div></article>
+        <article><span><Activity size={18} /></span><div><small>Aktivitas terbaru</small><strong>{activityItems.length}</strong><p>Entri yang terakhir dimuat.</p></div></article>
+        <article><span><Inbox size={18} /></span><div><small>Perlu perhatian</small><strong>{attentionCount}</strong><p>Item operasional yang belum selesai.</p></div></article>
+      </div>
+
+      <div className="super-admin-management-grid">
+        <section className="panel super-admin-users">
+          <header><div><span>AKUN STAF</span><h3>Staf yang dapat ditugaskan</h3></div><strong>{visibleStaff.length}</strong></header>
+          <p className="super-admin-helper">Daftar ini hanya mencakup staf aktif yang saat ini tersedia di workspace. Email dan status akun pelanggan tidak disertakan.</p>
+          <FilterBar
+            query={query}
+            onQueryChange={setQuery}
+            searchPlaceholder="Cari nama staf..."
+            status={roleFilter}
+            onStatusChange={setRoleFilter}
+            statusPlaceholder="Semua peran"
+            statusAriaLabel="Filter berdasarkan peran"
+            statuses={staffRoles}
+            sortOrder={sortOrder}
+            onSortChange={setSortOrder}
+            sortOptions={[{ value: 'asc', label: 'Nama A–Z' }, { value: 'desc', label: 'Nama Z–A' }]}
+          />
+          {visibleStaff.length
+            ? <DataTable label="Daftar staf aktif"><table><thead><tr><th>Nama</th><th>Peran</th><th>Status</th><th>Pengelolaan akun</th></tr></thead><tbody>{visibleStaff.map(person => <tr key={person.id}><td data-label="Nama"><b>{person.full_name || 'Nama belum diatur'}</b></td><td data-label="Peran"><span className={`super-admin-role-badge role-${person.role}`}>{displayRole(person.role)}</span></td><td data-label="Status"><StatusBadge status="active" label="Aktif" /></td><td data-label="Pengelolaan akun"><div className="super-admin-disabled-actions"><button type="button" disabled title="Pengelolaan akun belum tersedia di workspace ini.">Edit</button><button type="button" disabled title="Pengelolaan akun belum tersedia di workspace ini.">Nonaktifkan</button><button type="button" disabled title="Reset password belum tersedia di workspace ini.">Reset password</button></div></td></tr>)}</tbody></table></DataTable>
+            : <EmptyState icon={Users} title={query || roleFilter !== 'all' ? 'Staf tidak ditemukan' : 'Belum ada staf yang tersedia'} description="Ubah pencarian atau peran untuk melihat daftar yang sesuai." />}
+          <div className="super-admin-unavailable-note"><ShieldCheck size={17} /><span>Tambah, edit, nonaktifkan, dan reset password belum tersedia tanpa layanan manajemen akun. Tidak ada perubahan akun yang disimpan dari halaman ini.</span></div>
+        </section>
+        <section className="panel super-admin-activity">
+          <header><div><span>JEJAK PERUBAHAN</span><h3>Aktivitas terbaru</h3></div><Activity size={19} /></header>
+          <ActivityFeed items={activityItems} loading={false} error="" emptyText="Belum ada aktivitas yang dapat ditampilkan." />
+        </section>
+      </div>
+
+      <section className="panel super-admin-companies">
+        <header><div><span>TENANT</span><h3>Perusahaan aktif</h3></div><strong>{businessData.companies.length}</strong></header>
+        <p className="super-admin-helper">Daftar mengikuti perusahaan aktif yang tersedia pada data workspace.</p>
+        {businessData.companies.length
+          ? <div className="super-admin-company-list">{businessData.companies.slice(0, 6).map(item => <article key={item.id}><span>{item.code || 'DSI'}</span><div><strong>{item.name}</strong><small>Tenant aktif</small></div><StatusBadge status="active" label="Aktif" /></article>)}</div>
+          : <EmptyState icon={BriefcaseBusiness} title="Belum ada perusahaan aktif" description="Perusahaan akan tampil setelah tersedia di workspace." />}
+      </section>
+
+      <section className="panel super-admin-permissions">
+        <header><div><span>AKSES WORKSPACE</span><h3>Matriks hak akses</h3></div><ShieldCheck size={19} /></header>
+        <p className="super-admin-helper">Ringkasan tindakan yang tersedia menurut peran di antarmuka workspace. Kebijakan akses tetap ditentukan oleh sistem.</p>
+        <div className="super-admin-matrix-wrap"><table className="super-admin-matrix"><thead><tr><th>Tindakan</th><th>Super Admin</th><th>Admin</th><th>Finance</th><th>Project Manager</th><th>Technical Support</th></tr></thead><tbody>{superAdminPermissionRows.map(row => <tr key={row.label}><th scope="row">{row.label}</th>{['super_admin', 'admin', 'finance', 'project_manager', 'technical_support'].map(role => <td key={role}>{row.roles.includes(role) ? <CircleCheck size={17} aria-label="Diizinkan" /> : <span aria-label="Tidak ditampilkan">—</span>}</td>)}</tr>)}</tbody></table></div>
+      </section>
+      <p className="super-admin-system-note"><strong>Catatan pengaturan:</strong> Perubahan peran, status akun, dan kebijakan akses membutuhkan layanan manajemen akun yang tidak tersedia pada workspace ini.</p>
+    </>}
+  </section>
 }
 
 function TablePagination({ page, pageCount, onChange, total }) {
@@ -467,7 +537,7 @@ function CustomerPortal({ businessData, businessLoading, businessError, dashboar
               <span className="billing-hero-icon"><WalletCards size={27} /></span>
               {payableInvoices.length > 0 && <button className="primary-button" onClick={() => onUploadProof(payableInvoices[0])}><Upload size={16} />Kirim bukti pembayaran</button>}
             </section>
-            <FilterBar query={listQuery} onQueryChange={setListQuery} searchPlaceholder="Cari nomor invoice..." status={listStatus} onStatusChange={setListStatus} statuses={invoiceStatusOptions} sortLabel={['Jatuh tempo terdekat', 'Jatuh tempo terjauh']} sortOrder={listSortOrder} onSortChange={setListSortOrder} />
+            <FilterBar query={listQuery} onQueryChange={setListQuery} searchPlaceholder="Cari nomor invoice..." status={listStatus} onStatusChange={setListStatus} statuses={invoiceStatusOptions} sortOptions={[{ value: 'asc', label: 'Jatuh tempo terdekat' }, { value: 'desc', label: 'Jatuh tempo terjauh' }]} sortOrder={listSortOrder} onSortChange={setListSortOrder} />
             <section className="billing-section">
               <header><div><span>LANGKAH BERIKUTNYA</span><h2>Perlu dibayar</h2></div><strong>{visibleInvoices.filter(isOutstandingInvoice).length}</strong></header>
               <InvoiceTable invoices={visibleInvoices.filter(isOutstandingInvoice)} customer onUploadProof={onUploadProof} onReviewPayment={onPaymentReview} onDownloadProof={onProofDownload} />
@@ -480,17 +550,17 @@ function CustomerPortal({ businessData, businessLoading, businessError, dashboar
           {active === 'Support' && <section className="customer-conversation-page support-page"><div className="conversation-welcome support-welcome"><span><TicketCheck size={23} /></span><div><small>PUSAT BANTUAN</small><h2>Ceritakan kendala Anda</h2><p>Tim support akan membalas melalui percakapan tiket ini.</p></div><button className="primary-button" onClick={() => onNavigate(`${portalPagePath(profile.role, 'Support')}?new=ticket`)}><Plus size={15} />Buat tiket</button></div><SupportCenter profile={profile} role={profile.role} companyId={company?.id} selectedTicketId={supportTicketId} startCreating={new URLSearchParams(search).get('new') === 'ticket'} onNavigate={onNavigate} /></section>}
           {active === 'Proyek' && <section className="customer-projects-page">
             <div className="customer-page-summary project-summary"><span><TrendingUp size={21} /></span><div><strong>{visibleProjects.length} proyek</strong><small>Progres dan tahapan implementasi perusahaan Anda.</small></div><b>{visibleProjects.filter(project => !['completed', 'cancelled'].includes(project.status)).length} berjalan</b></div>
-            <FilterBar query={listQuery} onQueryChange={setListQuery} searchPlaceholder="Cari nama proyek..." status={listStatus} onStatusChange={setListStatus} statuses={projectStatusOptions} sortLabel={['Target terdekat', 'Target terjauh']} sortOrder={listSortOrder} onSortChange={setListSortOrder} />
+            <FilterBar query={listQuery} onQueryChange={setListQuery} searchPlaceholder="Cari nama proyek..." status={listStatus} onStatusChange={setListStatus} statuses={projectStatusOptions} sortOptions={[{ value: 'asc', label: 'Target terdekat' }, { value: 'desc', label: 'Target terjauh' }]} sortOrder={listSortOrder} onSortChange={setListSortOrder} />
             <CustomerProjectCards projects={visibleProjects} />
           </section>}
           {active === 'Layanan' && <section className="customer-services-page">
             <div className="service-overview"><div className="service-overview-mark"><Package size={23} /></div><div><span>PAKET PERUSAHAAN</span><h2>{companyServices.length} layanan aktif</h2><p>Lihat masa aktif dan status semua layanan Anda.</p></div><button className="secondary-button" onClick={newConsultation}><MessageCircle size={16} />Tanya tentang layanan</button></div>
-            <FilterBar query={listQuery} onQueryChange={setListQuery} searchPlaceholder="Cari nama layanan..." status={listStatus} onStatusChange={setListStatus} statuses={serviceStatusOptions} sortLabel={['Masa aktif terdekat', 'Masa aktif terjauh']} sortOrder={listSortOrder} onSortChange={setListSortOrder} />
+            <FilterBar query={listQuery} onQueryChange={setListQuery} searchPlaceholder="Cari nama layanan..." status={listStatus} onStatusChange={setListStatus} statuses={serviceStatusOptions} sortOptions={[{ value: 'asc', label: 'Masa aktif terdekat' }, { value: 'desc', label: 'Masa aktif terjauh' }]} sortOrder={listSortOrder} onSortChange={setListSortOrder} />
             <ServiceTable services={visibleServices} />
           </section>}
           {active === 'Kontrak' && <section className="customer-contracts-page">
             <div className="contract-summary"><span className="contract-summary-icon"><FileText size={23} /></span><div><span>DOKUMEN KERJA SAMA</span><h2>{visibleContracts.length} kontrak</h2><p>Simpan informasi masa berlaku dan status kontrak perusahaan di satu tempat.</p></div><span className="contract-summary-count">{visibleContracts.filter(contract => contract.status === 'active').length}<small>aktif</small></span></div>
-            <FilterBar query={listQuery} onQueryChange={setListQuery} searchPlaceholder="Cari nomor atau judul kontrak..." status={listStatus} onStatusChange={setListStatus} statuses={contractStatusOptions} sortLabel={['Berakhir paling awal', 'Berakhir paling akhir']} sortOrder={listSortOrder} onSortChange={setListSortOrder} />
+            <FilterBar query={listQuery} onQueryChange={setListQuery} searchPlaceholder="Cari nomor atau judul kontrak..." status={listStatus} onStatusChange={setListStatus} statuses={contractStatusOptions} sortOptions={[{ value: 'asc', label: 'Berakhir paling awal' }, { value: 'desc', label: 'Berakhir paling akhir' }]} sortOrder={listSortOrder} onSortChange={setListSortOrder} />
             <CustomerContractCards contracts={visibleContracts} />
           </section>}
           {active === 'Konsultasi' && <section className="customer-conversation-page consultation-page"><div className="conversation-welcome consultation-welcome"><span><MessageCircle size={23} /></span><div><small>KONSULTASI LANGSUNG</small><h2>Diskusikan kebutuhan Anda</h2><p>Ajukan pertanyaan, pilih jadwal, dan lanjutkan percakapan di portal.</p></div></div><ConsultationCenter profile={profile} role="customer" search={search} conversationId={conversationId} onNavigate={onNavigate} /></section>}
@@ -506,7 +576,9 @@ function EmployeePortal({ businessData, businessLoading, businessError, adminDas
   const [active, navigateToSection, conversationId] = usePortalSection(path, search, profile.role, 'Dashboard', onNavigate)
   const [sidebarOpen, setSidebarOpen] = usePortalDrawer()
   const [query, setQuery] = useState('')
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
+  const globalSearchRef = useRef(null)
   const [statusFilter, setStatusFilter] = useState('all')
   const [sortOrder, setSortOrder] = useState('asc')
   const [page, setPage] = useState(1)
@@ -520,13 +592,16 @@ function EmployeePortal({ businessData, businessLoading, businessError, adminDas
   const canCreateProject = isAdmin || profile.role === 'project_manager'
   const canCreateInvoice = isAdmin || profile.role === 'finance'
   const canManageProject = project => isAdmin || (profile.role === 'project_manager' && project.project_manager_id === profile.id)
-  const nav = [[LayoutDashboard, 'Dashboard'], [Users, 'CRM'], [CalendarDays, 'Konsultasi'], [FileText, 'Proposal'], [WalletCards, 'Finance'], [BriefcaseBusiness, 'Proyek'], [TicketCheck, 'Support'], [BarChart3, 'Laporan'], [Settings, 'Admin']]
+  const navGroups = [
+    { label: 'OPERASIONAL', items: [[LayoutDashboard, 'Dashboard'], [Users, 'CRM'], [CalendarDays, 'Konsultasi'], [FileText, 'Proposal'], [BriefcaseBusiness, 'Proyek'], [TicketCheck, 'Support']] },
+    { label: 'KEUANGAN', items: [[WalletCards, 'Finance']] },
+    { label: 'SISTEM', items: [[BarChart3, 'Laporan'], [Settings, 'Admin']] },
+  ]
   const activeProjects = businessData.projects.filter(project => ['active', 'on_hold'].includes(project.status))
   const delayedProjects = activeProjects.filter(project => project.target_date && project.target_date < currentDate)
   const outstandingInvoices = businessData.invoices.filter(isOutstandingInvoice)
   const outstandingTotal = outstandingInvoices.reduce((sum, invoice) => sum + Number(invoice.total), 0)
   const pendingApprovals = businessData.approvals.filter(approval => approval.status === 'pending')
-  const pendingVerifications = businessData.invoices.filter(invoice => invoice.status === 'pending_verification')
   const quotationStatuses = [
     { value: 'draft', label: 'Draft' },
     { value: 'sent', label: 'Dikirim' },
@@ -590,9 +665,21 @@ function EmployeePortal({ businessData, businessLoading, businessError, adminDas
     const currentPage = pageForRows(rows)
     return rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)
   }
-  const onSearch = event => {
-    setQuery(event.target.value)
+  const onSearch = value => {
+    setQuery(value)
     setPage(1)
+  }
+  const selectGlobalSearchResult = (section, item) => {
+    setActive(section)
+    setQuery(item.title)
+    setGlobalSearchQuery('')
+    setSearchOpen(false)
+  }
+  const navBadgeCount = label => {
+    if (label === 'Konsultasi') return Math.max(unreadConsultationCount, adminDashboard?.newConsultationCount || 0)
+    if (label === 'Finance') return unverifiedInvoices.length
+    if (label === 'Support') return activeTicketCount
+    return 0
   }
   const onStatusFilter = resetPage(setStatusFilter)
   const onSortOrder = resetPage(setSortOrder)
@@ -612,43 +699,99 @@ function EmployeePortal({ businessData, businessLoading, businessError, adminDas
   }, [adminDashboard?.consultationActivity])
   const maxConsultationsPerDay = Math.max(1, ...consultationDays.map(item => item.total))
   const unverifiedInvoices = businessData.invoices.filter(invoice => invoice.status === 'pending_verification')
+  const activeTicketCount = adminDashboard?.activeTicketCount || 0
+  const pendingInvoiceCount = ['unpaid', 'overdue', 'pending_verification']
+    .reduce((sum, status) => sum + statusTotal(adminDashboard?.invoiceStatus, status), 0)
+  const todayActions = [
+    { key: 'consultation', title: 'Konsultasi baru belum dibaca', detail: 'Tinjau permintaan pelanggan yang baru masuk.', count: Math.max(unreadConsultationCount, adminDashboard?.newConsultationCount || 0), section: 'Konsultasi', icon: MessageCircle, tone: 'blue', action: 'Buka inbox' },
+    { key: 'payment', title: 'Pembayaran perlu diverifikasi', detail: 'Periksa bukti transfer yang menunggu keputusan.', count: unverifiedInvoices.length, section: 'Finance', icon: WalletCards, tone: 'amber', action: 'Tinjau pembayaran' },
+    { key: 'approval', title: 'Approval proyek menunggu', detail: 'Buka proyek untuk melihat keputusan pelanggan.', count: pendingApprovals.length, section: 'Proyek', icon: FileText, tone: 'violet', action: 'Buka approval' },
+    { key: 'project', title: 'Proyek melewati target', detail: 'Periksa target dan progres proyek aktif.', count: delayedProjects.length, section: 'Proyek', icon: BriefcaseBusiness, tone: 'red', action: 'Lihat proyek' },
+    { key: 'support', title: 'Tiket support terbuka', detail: 'Tinjau tiket yang belum selesai.', count: activeTicketCount, section: 'Support', icon: TicketCheck, tone: 'green', action: 'Buka tiket' },
+  ]
+  const visibleTodayActions = todayActions.filter(item => item.count > 0)
+  const globalSearchGroups = useMemo(() => {
+    const normalized = globalSearchQuery.trim().toLocaleLowerCase('id')
+    if (!normalized) return []
+    return [
+      {
+        type: 'Perusahaan',
+        section: 'CRM',
+        items: businessData.companies
+          .filter(item => `${item.name} ${item.code}`.toLocaleLowerCase('id').includes(normalized))
+          .slice(0, 4)
+          .map(item => ({ title: item.name, detail: item.code || 'Perusahaan' })),
+      },
+      {
+        type: 'Proyek',
+        section: 'Proyek',
+        items: businessData.projects
+          .filter(item => `${item.name} ${item.company?.name || ''}`.toLocaleLowerCase('id').includes(normalized))
+          .slice(0, 4)
+          .map(item => ({ title: item.name, detail: item.company?.name || statusLabel(item.status) })),
+      },
+      {
+        type: 'Invoice',
+        section: 'Finance',
+        items: businessData.invoices
+          .filter(item => `${item.number} ${item.company?.name || ''}`.toLocaleLowerCase('id').includes(normalized))
+          .slice(0, 4)
+          .map(item => ({ title: item.number, detail: `${item.company?.name || 'Perusahaan'} · ${formatCurrency(item.total)}` })),
+      },
+    ].filter(group => group.items.length)
+  }, [businessData.companies, businessData.invoices, businessData.projects, globalSearchQuery])
+
+  useEffect(() => {
+    const handleShortcut = event => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLocaleLowerCase() !== 'k') return
+      event.preventDefault()
+      setSearchOpen(true)
+      window.setTimeout(() => globalSearchRef.current?.focus(), 0)
+    }
+    document.addEventListener('keydown', handleShortcut)
+    return () => document.removeEventListener('keydown', handleShortcut)
+  }, [])
   const supportStatuses = groupDashboardCounts(adminDashboard?.supportStatusPriority, 'status')
   const supportPriorities = groupDashboardCounts(adminDashboard?.supportStatusPriority, 'priority')
 
   return (
     <div className="portal-layout employee">
       {sidebarOpen && <button className="portal-drawer-overlay" type="button" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)} />}
-      <aside id="portal-navigation" className={`portal-sidebar employee-sidebar ${sidebarOpen ? 'open' : ''}`}><Logo inverse /><button className="portal-drawer-close" type="button" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)}><X size={20} /></button><div className="sidebar-section">WORKSPACE</div><nav>{nav.map(([Icon, label]) => <button key={label} className={active === label ? 'active' : ''} onClick={() => { setActive(label); setSidebarOpen(false) }}><Icon size={18} /><span>{label}</span></button>)}</nav><div className="sidebar-account dark"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleLabel} · {company?.name || 'DSI'}</span></div><button onClick={leave} aria-label="Keluar"><LogOut size={16} /></button></div></aside>
+      <aside id="portal-navigation" className={`portal-sidebar employee-sidebar ${sidebarOpen ? 'open' : ''}`}><Logo inverse /><button className="portal-drawer-close" type="button" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)}><X size={20} /></button><nav>{navGroups.map(group => <div className="employee-nav-group" key={group.label}><span>{group.label}</span>{group.items.map(([Icon, label]) => { const count = navBadgeCount(label); return <button key={label} className={active === label ? 'active' : ''} aria-current={active === label ? 'page' : undefined} onClick={() => { setActive(label); setSidebarOpen(false) }}><Icon size={18} /><span>{label}</span>{count > 0 && <b className="employee-nav-count" aria-label={`${count} perlu ditindaklanjuti`}>{count > 99 ? '99+' : count}</b>}</button> })}</div>)}</nav><div className="sidebar-account dark"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleLabel} · {company?.name || 'DSI'}</span></div><button onClick={leave} aria-label="Keluar"><LogOut size={16} /></button></div></aside>
       <main className="portal-main">
-        <header className="portal-topbar employee-topbar"><button className="mobile-menu" type="button" aria-label={sidebarOpen ? 'Tutup menu' : 'Buka menu'} aria-expanded={sidebarOpen} aria-controls="portal-navigation" onClick={() => setSidebarOpen(value => !value)}>{sidebarOpen ? <X size={20} /> : <Menu size={20} />}</button><button className="mobile-search-trigger" type="button" aria-label={searchOpen ? 'Tutup pencarian' : 'Buka pencarian'} aria-expanded={searchOpen} aria-controls="workspace-search" onClick={() => setSearchOpen(value => !value)}>{searchOpen ? <X size={18} /> : <Search size={18} />}</button><label className={`global-search ${searchOpen ? 'mobile-search-open' : ''}`}><Search size={17} /><input id="workspace-search" aria-label="Cari data" placeholder="Cari perusahaan, proyek, invoice..." value={query} onChange={onSearch} onKeyDown={event => { if (event.key === 'Escape') setSearchOpen(false) }} /><kbd>Ctrl K</kbd></label><div className="topbar-actions"><NotificationBell profileId={profile.id} onNavigate={onNavigate} onUnreadConsultationChange={onUnreadConsultationChange} /><div className="top-avatar navy">{initials}</div><button onClick={leave} aria-label="Keluar"><LogOut size={18} /></button></div></header>
+        <header className="portal-topbar employee-topbar"><button className="mobile-menu" type="button" aria-label={sidebarOpen ? 'Tutup menu' : 'Buka menu'} aria-expanded={sidebarOpen} aria-controls="portal-navigation" onClick={() => setSidebarOpen(value => !value)}>{sidebarOpen ? <X size={20} /> : <Menu size={20} />}</button><button className="mobile-search-trigger" type="button" aria-label={searchOpen ? 'Tutup pencarian' : 'Buka pencarian'} aria-expanded={searchOpen} aria-controls="workspace-search" onClick={() => setSearchOpen(value => !value)}>{searchOpen ? <X size={18} /> : <Search size={18} />}</button><div className="workspace-search-wrap"><label className={`global-search ${searchOpen ? 'mobile-search-open' : ''}`}><Search size={17} /><input id="workspace-search" ref={globalSearchRef} aria-label="Cari data" placeholder="Cari perusahaan, proyek, invoice..." value={globalSearchQuery} onFocus={() => setSearchOpen(true)} onChange={event => { setGlobalSearchQuery(event.target.value); setSearchOpen(true) }} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setGlobalSearchQuery('') } }} /><kbd>Ctrl K</kbd></label>{searchOpen && globalSearchQuery.trim() && <div className="workspace-search-results" role="listbox" aria-label="Hasil pencarian">{globalSearchGroups.length ? globalSearchGroups.map(group => <section key={group.type}><strong>{group.type}</strong>{group.items.map(item => <button key={`${group.section}-${item.title}`} role="option" aria-selected="false" onClick={() => selectGlobalSearchResult(group.section, item)}><span>{item.title}</span><small>{item.detail}</small></button>)}</section>) : <p>Tidak ada hasil yang cocok.</p>}</div>}</div><div className="topbar-actions"><NotificationBell profileId={profile.id} onNavigate={onNavigate} onUnreadConsultationChange={onUnreadConsultationChange} /><div className="top-avatar navy">{initials}</div><button onClick={leave} aria-label="Keluar"><LogOut size={18} /></button></div></header>
         <div className="portal-content employee-content">
-          <PageHeader eyebrow={active === 'Dashboard' ? `${roleLabel.toUpperCase()} · DASHBOARD` : `WORKSPACE · ${active.toUpperCase()}`} title={active === 'Dashboard' ? 'Ringkasan Bisnis' : active} description={active === 'Dashboard' ? 'Pantau pekerjaan dan tindak lanjut tim dari satu tempat.' : `Kelola dan pantau data ${active.toLocaleLowerCase('id')} workspace.`} breadcrumb={['Workspace', active]} actions={<div className="heading-actions">{active === 'Proyek' && canCreateProject && <button className="primary-button" onClick={onCreateProject}><Plus size={15} />Buat proyek</button>}{active === 'Finance' && canCreateInvoice && <button className="primary-button" onClick={onCreateInvoice}><Plus size={15} />Buat invoice</button>}</div>} />
+          <PageHeader eyebrow={active === 'Dashboard' ? `${roleLabel.toUpperCase()} · DASHBOARD` : `WORKSPACE · ${active.toUpperCase()}`} title={active === 'Dashboard' ? 'Ringkasan Bisnis' : active} description={active === 'Dashboard' ? 'Prioritas operasional dan metrik tim.' : `Kelola dan pantau data ${active.toLocaleLowerCase('id')} workspace.`} breadcrumb={['Workspace', active]} actions={<div className="heading-actions">{active === 'Proyek' && canCreateProject && <button className="primary-button" onClick={onCreateProject}><Plus size={15} />Buat proyek</button>}{active === 'Finance' && canCreateInvoice && <button className="primary-button" onClick={onCreateInvoice}><Plus size={15} />Buat invoice</button>}</div>} />
           <BusinessLoadState loading={businessLoading} error={businessError} onRetry={onRetry} />
           {active === 'Dashboard' && <>
-            <section className="dashboard-welcome"><div className="welcome-mark"><TrendingUp size={23} /></div><div className="welcome-copy"><span>{dashboardDate} · IKHTISAR EKSEKUTIF</span><h2>Halo, {displayName}</h2><p>Pantau perusahaan, progres proyek, dan tindak lanjut bisnis dari satu tempat.</p></div><div className="welcome-actions">{canCreateProject && <button className="primary-button" onClick={onCreateProject}><Plus size={15} />Buat proyek</button>}{canCreateInvoice && <button className="secondary-button" onClick={onCreateInvoice}><Plus size={15} />Buat invoice</button>}</div></section>
+            {!isAdmin && <section className="dashboard-welcome"><div className="welcome-mark"><TrendingUp size={23} /></div><div className="welcome-copy"><span>{dashboardDate} · IKHTISAR EKSEKUTIF</span><h2>Halo, {displayName}</h2></div><div className="welcome-actions">{canCreateProject && <button className="primary-button" onClick={onCreateProject}><Plus size={15} />Buat proyek</button>}{canCreateInvoice && <button className="secondary-button" onClick={onCreateInvoice}><Plus size={15} />Buat invoice</button>}</div></section>}
+            {isAdmin && <section className="admin-action-center" aria-labelledby="admin-action-heading">
+              <header><span className="admin-action-center-icon"><Clock3 size={22} /></span><div><span>PRIORITAS KERJA</span><h2 id="admin-action-heading">Perlu tindakan hari ini</h2><p>Mulai dari hal yang membutuhkan perhatian tim.</p></div><strong>{visibleTodayActions.reduce((sum, item) => sum + item.count, 0)}</strong></header>
+              {adminDashboardLoading || businessLoading
+                ? <Skeleton rows={3} label="Memeriksa pekerjaan yang perlu ditindaklanjuti" />
+                : adminDashboardError || businessError
+                  ? <div className="admin-action-error" role="alert"><span>Ringkasan tindakan gagal dimuat. Coba muat ulang data.</span><button type="button" onClick={() => { void onRetry(); void onRefreshAdminDashboard() }}>Coba lagi</button></div>
+                  : visibleTodayActions.length
+                    ? <div className="admin-action-items">{visibleTodayActions.map(item => {
+                      const Icon = item.icon
+                      return <article key={item.key}><span className={`admin-action-type ${item.tone}`}><Icon size={18} /></span><div><strong>{item.title}</strong><p>{item.detail}</p></div><b>{item.count}</b><button type="button" onClick={() => setActive(item.section)}>{item.action}<ArrowRight size={15} /></button></article>
+                    })}</div>
+                    : <div className="admin-all-clear"><CircleCheck size={23} /><div><strong>Semua beres</strong><span>Tidak ada tindakan mendesak yang perlu dikerjakan saat ini.</span></div></div>}
+            </section>}
             {isAdmin ? adminDashboardLoading
               ? <DashboardSkeleton count={4} />
               : adminDashboardError
-                ? <div className="dashboard-inline-error" role="alert">{adminDashboardError}<button className="table-action" onClick={onRefreshAdminDashboard}>Coba lagi</button></div>
-                : <section className="employee-kpis admin-dashboard-kpis"><article><div><span>Konsultasi baru</span><strong>{adminDashboard?.newConsultationCount ?? 0}</strong><small className="up">Menunggu ditangani</small></div><MessageCircle size={21} /></article><article><div><span>Tiket terbuka</span><strong>{adminDashboard?.activeTicketCount ?? 0}</strong><small className="up">Belum selesai</small></div><TicketCheck size={21} /></article><article><div><span>Invoice unpaid / pending</span><strong>{['unpaid', 'overdue', 'pending_verification'].reduce((sum, status) => sum + statusTotal(adminDashboard?.invoiceStatus, status), 0)}</strong><small className="danger">Perlu ditindaklanjuti</small></div><WalletCards size={21} /></article><article><div><span>Proyek aktif</span><strong>{statusTotal(adminDashboard?.projectStatus, 'active') + statusTotal(adminDashboard?.projectStatus, 'on_hold')}</strong><small className="up">Aktif atau ditahan</small></div><BriefcaseBusiness size={21} /></article></section>
+                ? <ErrorState message="Statistik dashboard gagal dimuat. Periksa koneksi lalu coba lagi." onRetry={onRefreshAdminDashboard} />
+                : <section className="employee-kpis admin-dashboard-kpis"><button type="button" onClick={() => setActive('Konsultasi')}><span><MessageCircle size={18} /></span><small>Konsultasi baru</small><strong>{adminDashboard?.newConsultationCount ?? 0}</strong></button><button type="button" onClick={() => setActive('Support')}><span><TicketCheck size={18} /></span><small>Tiket terbuka</small><strong>{activeTicketCount}</strong></button><button type="button" onClick={() => setActive('Finance')}><span><WalletCards size={18} /></span><small>Invoice pending</small><strong>{pendingInvoiceCount}</strong></button><button type="button" onClick={() => setActive('Proyek')}><span><BriefcaseBusiness size={18} /></span><small>Proyek aktif</small><strong>{statusTotal(adminDashboard?.projectStatus, 'active') + statusTotal(adminDashboard?.projectStatus, 'on_hold')}</strong></button></section>
               : <section className="employee-kpis"><article><div><span>Perusahaan</span><strong>{businessData.companies.length}</strong><small className="up">Perusahaan aktif</small></div><Users size={21} /></article><article><div><span>Quotation terkirim</span><strong>{businessData.quotations.filter(quotation => quotation.status === 'sent').length}</strong><small className="up">Menunggu respons</small></div><FileText size={21} /></article><article><div><span>Proyek berjalan</span><strong>{activeProjects.length}</strong><small className="danger">{delayedProjects.length} melewati target</small></div><BriefcaseBusiness size={21} /></article><article><div><span>Outstanding</span><strong>{formatCurrency(outstandingTotal)}</strong><small className="up">{outstandingInvoices.length} invoice belum lunas</small></div><WalletCards size={21} /></article></section>}
-            <div className="employee-grid"><section className="panel pipeline-panel"><div className="panel-head"><div><span>PROPOSAL & PENAWARAN</span><h2>Status quotation</h2></div><button onClick={() => setActive('Proposal')}>Lihat quotation <ArrowRight size={14} /></button></div><div className="pipeline-counts">{quotationsByStatus.map(({ value, label, count }) => <div key={value}><span>{label}</span><strong>{count}</strong></div>)}</div><div className="quotation-value-summary">
-              <div className="quotation-value-heading"><span>Total nilai quotation</span><strong>{formatCurrency(quotationValueTotal)}</strong></div>
-              {quotationValueTotal > 0
-                ? <div className="quotation-value-bar" role="img" aria-label={`Nilai quotation total ${formatCurrency(quotationValueTotal)}`}>
-                  {quotationsByStatus.map(({ value, label, total }, index) => total > 0 && <i key={value} title={`${label}: ${formatCurrency(total)}`} style={{ width: `${total / quotationValueTotal * 100}%`, background: quotationStatusColors[index] }} />)}
-                </div>
-                : <p className="quotation-value-empty">Belum ada nilai quotation.</p>}
-              <div className="quotation-value-legend">{quotationsByStatus.map(({ value, label, total }, index) => <span key={value}><i style={{ background: quotationStatusColors[index] }} /><span>{label}</span><strong>{formatCurrency(total)}</strong></span>)}</div>
-            </div></section>
-              <section className="panel action-panel"><div className="panel-head"><div><span>PERLU PERHATIAN</span><h2>Tindak lanjut</h2></div><b>{pendingApprovals.length + pendingVerifications.length + delayedProjects.length}</b></div><div className="action-list"><article><div className="action-icon"><FileText size={17} /></div><div><strong>Approval proyek</strong><span>{pendingApprovals.length} menunggu keputusan</span></div><button onClick={() => setActive('Proyek')}>Buka</button></article><article><div className="action-icon amber"><WalletCards size={17} /></div><div><strong>Pembayaran perlu verifikasi</strong><span>{pendingVerifications.length} invoice</span></div><button onClick={() => setActive('Finance')}>Buka</button></article><article><div className="action-icon red"><BriefcaseBusiness size={17} /></div><div><strong>Proyek melewati target</strong><span>{delayedProjects.length} proyek</span></div><button onClick={() => setActive('Proyek')}>Buka</button></article>{isAdmin && <article><div className="action-icon green"><MessageCircle size={17} /></div><div><strong>Permintaan konsultasi baru</strong><span>{unreadConsultationCount} belum dibaca</span></div><button onClick={() => setActive('Konsultasi')}>Buka</button></article>}</div></section></div>
-            <section className="panel data-panel"><div className="panel-head"><div><span>PROJECT DELIVERY</span><h2>Proyek terbaru</h2></div><button onClick={() => setActive('Proyek')}>Semua proyek <ArrowRight size={14} /></button></div><ProjectTable projects={businessData.projects.slice(0, 3)} canManage={canManageProject} onManage={onManageProject} /></section>
-            {isAdmin && <section className="admin-dashboard-insights" aria-label="Analitik workspace">
-              <div className="admin-dashboard-heading"><div><span>ANALITIK OPERASIONAL</span><h2>Ringkasan dari data workspace</h2></div><button className="table-action" onClick={onRefreshAdminDashboard}>Muat ulang</button></div>
+            <section className={`proposal-summary-card ${isAdmin ? 'admin-proposal-summary' : ''}`}><header><div><span>PROPOSAL & PENAWARAN</span><h2>Ringkasan proposal</h2></div><button type="button" onClick={() => setActive('Proposal')}>Detail proposal <ArrowRight size={15} /></button></header><strong className="proposal-summary-total">{formatCurrency(quotationValueTotal)} <small>total nilai</small></strong><div className="proposal-summary-statuses">{quotationsByStatus.map(({ value, label, count }, index) => <div key={value}><i style={{ background: quotationStatusColors[index] }} /><span>{label}</span><strong>{count}</strong></div>)}</div></section>
+            {!isAdmin && <section className="panel data-panel"><div className="panel-head"><div><span>PROJECT DELIVERY</span><h2>Proyek terbaru</h2></div><button onClick={() => setActive('Proyek')}>Semua proyek <ArrowRight size={14} /></button></div><ProjectTable projects={businessData.projects.slice(0, 3)} canManage={canManageProject} onManage={onManageProject} /></section>}
+            {isAdmin && <details className="admin-dashboard-insights">
+              <summary className="admin-dashboard-heading"><div><span>ANALITIK & AKTIVITAS</span><h2>Tren dan aktivitas terbaru</h2></div><ChevronDown size={18} /></summary>
               {adminDashboardLoading
                 ? <DashboardSkeleton count={4} />
                 : adminDashboardError
-                  ? <div className="dashboard-inline-error" role="alert">{adminDashboardError}</div>
+                  ? <div className="dashboard-inline-error" role="alert">Data analitik gagal dimuat. Coba muat ulang ringkasan.</div>
                   : <>
                     <div className="dashboard-chart-grid">
                       <StatusChart title="Proyek berdasarkan status" rows={adminDashboard?.projectStatus || []} labels={{ active: 'Aktif', on_hold: 'Ditahan', completed: 'Selesai', cancelled: 'Dibatalkan' }} colors={['#3978b6','#d19a48','#3b9a78','#a7b3c2']} />
@@ -659,28 +802,20 @@ function EmployeePortal({ businessData, businessLoading, businessError, adminDas
                     <article className="panel consultation-trend-card"><header><div><h3>Konsultasi dalam 30 hari terakhir</h3><span>Jumlah permintaan per hari</span></div><MessageCircle size={19} /></header>
                       {!consultationDays.some(item => item.total) ? <DashboardEmpty>Tidak ada permintaan konsultasi dalam 30 hari terakhir.</DashboardEmpty> : <><div className="consultation-trend-chart" role="img" aria-label="Grafik jumlah konsultasi per hari selama 30 hari terakhir">{consultationDays.map(item => <div key={item.date} title={`${item.date}: ${item.total}`}><i style={{ height: `${item.total ? Math.max(4, item.total / maxConsultationsPerDay * 100) : 0}%` }} /></div>)}</div><div className="consultation-trend-axis"><span>30 hari lalu</span><span>Hari ini</span></div></>}
                     </article>
-                    <div className="admin-dashboard-lower">
-                      <section className="panel admin-action-panel"><div className="panel-head"><div><span>TINDAKAN ADMIN</span><h2>Perlu tindakan</h2></div><Clock3 size={18} /></div>
-                        <div className="admin-action-list">
-                          <button onClick={() => setActive('Finance')}><span className="action-icon amber"><WalletCards size={17} /></span><span><strong>Verifikasi pembayaran</strong><small>{unverifiedInvoices.length} invoice menunggu verifikasi</small></span><ArrowRight size={16} /></button>
-                          <button onClick={() => setActive('Support')}><span className="action-icon red"><TicketCheck size={17} /></span><span><strong>Tiket belum ditugaskan</strong><small>{adminDashboard?.unassignedTicketCount || 0} tiket aktif tanpa petugas</small></span><ArrowRight size={16} /></button>
-                          <button onClick={() => setActive('Konsultasi')}><span className="action-icon green"><MessageCircle size={17} /></span><span><strong>Konsultasi belum dibaca</strong><small>{adminDashboard?.unreadConsultationCount || 0} notifikasi konsultasi belum dibaca</small></span><ArrowRight size={16} /></button>
-                        </div>
-                        {adminDashboard?.unassignedTickets?.length > 0 && <div className="unassigned-ticket-list"><strong>Tiket tanpa petugas</strong>{adminDashboard.unassignedTickets.map(ticket => <button key={ticket.id} onClick={() => onNavigate(`${portalPagePath(profile.role, 'Support')}?ticket=${encodeURIComponent(ticket.id)}`)}><span>{ticket.subject}</span><em>{ticket.priority}</em></button>)}</div>}
-                      </section>
-                      <section className="panel admin-activity-panel"><div className="panel-head"><div><span>JEJAK PERUBAHAN</span><h2>Aktivitas terbaru</h2></div><Activity size={18} /></div><ActivityFeed items={adminDashboard?.activity || []} loading={adminDashboardLoading} error={adminDashboardError} emptyText="Audit log dan notifikasi terbaru akan tampil di sini." /></section>
-                    </div>
+                    <section className="panel admin-activity-panel"><div className="panel-head"><div><span>JEJAK PERUBAHAN</span><h2>Aktivitas terbaru</h2></div><Activity size={18} /></div><ActivityFeed items={adminDashboard?.activity || []} loading={adminDashboardLoading} error={adminDashboardError ? 'Aktivitas terbaru gagal dimuat.' : ''} emptyText="Audit log dan notifikasi terbaru akan tampil di sini." /></section>
                   </>}
-            </section>}
+            </details>}
           </>}
-          {active === 'CRM' && <section className="panel data-panel"><div className="panel-head"><div><span>CRM PERUSAHAAN</span><h2>{visibleCompanies.length} perusahaan</h2></div></div><BusinessListControls status={statusFilter} onStatusChange={onStatusFilter} statuses={[{ value: 'active', label: 'Aktif' }, { value: 'inactive', label: 'Tidak aktif' }]} sortLabel={['Nama A–Z', 'Nama Z–A']} sortOrder={sortOrder} onSortChange={onSortOrder} /><CompanyTable companies={rowsForPage(visibleCompanies)} businessData={businessData} /><TablePagination page={pageForRows(visibleCompanies)} pageCount={pageCount(visibleCompanies)} onChange={setPage} total={visibleCompanies.length} /></section>}
-          {active === 'Proposal' && <section className="panel data-panel"><div className="panel-head"><div><span>PROPOSAL & PENAWARAN</span><h2>{visibleQuotations.length} quotation</h2></div></div><BusinessListControls status={statusFilter} onStatusChange={onStatusFilter} statuses={quotationStatuses} sortLabel={['Terlama', 'Terbaru']} sortOrder={sortOrder} onSortChange={onSortOrder} /><QuotationTable quotations={rowsForPage(visibleQuotations)} /><TablePagination page={pageForRows(visibleQuotations)} pageCount={pageCount(visibleQuotations)} onChange={setPage} total={visibleQuotations.length} /></section>}
-          {active === 'Finance' && <section className="panel data-panel"><div className="panel-head"><div><span>FINANCE</span><h2>{visibleInvoices.length} invoice · {formatCurrency(outstandingTotal)} outstanding</h2></div></div><BusinessListControls status={statusFilter} onStatusChange={onStatusFilter} statuses={invoiceStatusOptions} sortLabel={['Jatuh tempo terdekat', 'Jatuh tempo terjauh']} sortOrder={sortOrder} onSortChange={onSortOrder} /><InvoiceTable invoices={rowsForPage(visibleInvoices)} canReviewPayments={profile.role === 'finance' || isAdmin} reviewBusyId={paymentBusy} onReviewPayment={onPaymentReview} onDownloadProof={onProofDownload} /><TablePagination page={pageForRows(visibleInvoices)} pageCount={pageCount(visibleInvoices)} onChange={setPage} total={visibleInvoices.length} /></section>}
+          {active === 'CRM' && <section className="panel data-panel"><div className="panel-head"><div><span>CRM PERUSAHAAN</span><h2>{visibleCompanies.length} perusahaan</h2></div></div><FilterBar query={query} onQueryChange={onSearch} searchPlaceholder="Cari perusahaan..." status={statusFilter} onStatusChange={onStatusFilter} statuses={[{ value: 'active', label: 'Aktif' }, { value: 'inactive', label: 'Tidak aktif' }]} sortOptions={[{ value: 'asc', label: 'Nama A–Z' }, { value: 'desc', label: 'Nama Z–A' }]} sortOrder={sortOrder} onSortChange={onSortOrder} /><CompanyTable companies={rowsForPage(visibleCompanies)} businessData={businessData} /><TablePagination page={pageForRows(visibleCompanies)} pageCount={pageCount(visibleCompanies)} onChange={setPage} total={visibleCompanies.length} /></section>}
+          {active === 'Proposal' && <section className="panel data-panel"><div className="panel-head"><div><span>PROPOSAL & PENAWARAN</span><h2>{visibleQuotations.length} proposal</h2></div></div><FilterBar query={query} onQueryChange={onSearch} searchPlaceholder="Cari proposal..." status={statusFilter} onStatusChange={onStatusFilter} statuses={quotationStatuses} sortOptions={[{ value: 'asc', label: 'Terlama' }, { value: 'desc', label: 'Terbaru' }]} sortOrder={sortOrder} onSortChange={onSortOrder} /><QuotationTable quotations={rowsForPage(visibleQuotations)} /><TablePagination page={pageForRows(visibleQuotations)} pageCount={pageCount(visibleQuotations)} onChange={setPage} total={visibleQuotations.length} /></section>}
+          {active === 'Finance' && <section className="panel data-panel"><div className="panel-head"><div><span>KEUANGAN</span><h2>{visibleInvoices.length} invoice · {formatCurrency(outstandingTotal)} belum lunas</h2></div></div><FilterBar query={query} onQueryChange={onSearch} searchPlaceholder="Cari invoice..." status={statusFilter} onStatusChange={onStatusFilter} statuses={invoiceStatusOptions} sortOptions={[{ value: 'asc', label: 'Jatuh tempo terdekat' }, { value: 'desc', label: 'Jatuh tempo terjauh' }]} sortOrder={sortOrder} onSortChange={onSortOrder} /><InvoiceTable invoices={rowsForPage(visibleInvoices)} canReviewPayments={profile.role === 'finance' || isAdmin} reviewBusyId={paymentBusy} onReviewPayment={onPaymentReview} onDownloadProof={onProofDownload} /><TablePagination page={pageForRows(visibleInvoices)} pageCount={pageCount(visibleInvoices)} onChange={setPage} total={visibleInvoices.length} /></section>}
           {active === 'Support' && <SupportCenter profile={profile} role={profile.role} companyId={company?.id} selectedTicketId={new URLSearchParams(search).get('ticket') || ''} onNavigate={onNavigate} />}
-          {active === 'Proyek' && <><section className="panel data-panel"><div className="panel-head"><div><span>DELIVERY</span><h2>{visibleProjects.length} proyek implementasi</h2></div></div><BusinessListControls status={statusFilter} onStatusChange={onStatusFilter} statuses={projectStatusOptions} sortLabel={['Target terdekat', 'Target terjauh']} sortOrder={sortOrder} onSortChange={onSortOrder} /><ProjectTable projects={rowsForPage(visibleProjects)} canManage={canManageProject} onManage={onManageProject} /><TablePagination page={pageForRows(visibleProjects)} pageCount={pageCount(visibleProjects)} onChange={setPage} total={visibleProjects.length} /></section><section className="panel data-panel"><div className="panel-head"><div><span>KEPUTUSAN PELANGGAN</span><h2>Riwayat approval proyek</h2></div></div><ApprovalTable approvals={businessData.approvals} projects={businessData.projects} /></section></>}
+          {active === 'Proyek' && <><section className="panel data-panel"><div className="panel-head"><div><span>DELIVERY</span><h2>{visibleProjects.length} proyek implementasi</h2></div></div><FilterBar query={query} onQueryChange={onSearch} searchPlaceholder="Cari proyek..." status={statusFilter} onStatusChange={onStatusFilter} statuses={projectStatusOptions} sortOptions={[{ value: 'asc', label: 'Target terdekat' }, { value: 'desc', label: 'Target terjauh' }]} sortOrder={sortOrder} onSortChange={onSortOrder} /><ProjectTable projects={rowsForPage(visibleProjects)} canManage={canManageProject} onManage={onManageProject} /><TablePagination page={pageForRows(visibleProjects)} pageCount={pageCount(visibleProjects)} onChange={setPage} total={visibleProjects.length} /></section><section className="panel data-panel"><div className="panel-head"><div><span>KEPUTUSAN PELANGGAN</span><h2>Riwayat approval proyek</h2></div></div><ApprovalTable approvals={businessData.approvals} projects={businessData.projects} /></section></>}
           {active === 'Konsultasi' && <ConsultationCenter profile={profile} role={profile.role} search={search} conversationId={conversationId} onNavigate={onNavigate} />}
           {active === 'Laporan' && <section className="panel module-summary"><div className="metric-icon blue"><BarChart3 size={20} /></div><h2>Ringkasan laporan</h2><p>{businessData.companies.length} perusahaan, {businessData.projects.length} proyek, {businessData.quotations.length} quotation, dan {businessData.invoices.length} invoice tercatat.</p></section>}
-          {active === 'Admin' && <section className="panel module-summary"><div className="metric-icon blue"><Settings size={20} /></div><h2>Pengaturan workspace</h2><p>Pengelolaan akun dan hak akses dilakukan melalui Supabase. Data yang terlihat di workspace ini mengikuti role dan kebijakan akses akun Anda.</p></section>}
+          {active === 'Admin' && (profile.role === 'super_admin'
+            ? <SuperAdminPanel businessData={businessData} adminDashboard={adminDashboard} loading={businessLoading || adminDashboardLoading} error={businessError || adminDashboardError} onRetry={() => { void onRetry(); void onRefreshAdminDashboard() }} />
+            : <section className="panel module-summary"><div className="metric-icon blue"><Settings size={20} /></div><h2>Pengaturan workspace</h2><p>Pengelolaan akun dan hak akses dilakukan melalui Supabase. Data yang terlihat di workspace ini mengikuti role dan kebijakan akses akun Anda.</p></section>)}
         </div>
       </main>
     </div>

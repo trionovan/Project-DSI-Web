@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import {
-  AlertCircle, CheckCircle2, ChevronRight, CircleDot, Clock3, FileText,
-  LoaderCircle, X, XCircle,
+  AlertCircle, CheckCircle2, ChevronDown, ChevronRight, CircleDot, Clock3, FileText,
+  LoaderCircle, Search, X, XCircle,
 } from 'lucide-react'
 
 export function Breadcrumb({ items = [] }) {
@@ -73,6 +73,42 @@ export function StatusBadge({ status, label, className = '' }) {
 
 export function DataTable({ children, label }) {
   return <div className="responsive-table" role="region" aria-label={label} tabIndex={0}>{children}</div>
+}
+
+export function FilterBar({
+  query = '',
+  onQueryChange,
+  searchPlaceholder = 'Cari data...',
+  status = 'all',
+  onStatusChange,
+  statusPlaceholder = 'Semua status',
+  statusAriaLabel = 'Filter status',
+  statuses = [],
+  sortOrder = 'asc',
+  onSortChange,
+  sortOptions = [],
+  variant = 'default',
+}) {
+  return <div className={`customer-filter-bar${variant === 'stacked' ? ' is-stacked' : ''}`}>
+    <label className="customer-filter-search">
+      <Search size={16} aria-hidden="true" />
+      <input value={query} onChange={event => onQueryChange?.(event.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
+      {query && <button type="button" onClick={() => onQueryChange?.('')} aria-label="Hapus pencarian"><X size={15} /></button>}
+    </label>
+    <label className="customer-filter-select">
+      <select aria-label={statusAriaLabel} value={status} onChange={event => onStatusChange?.(event.target.value)}>
+        <option value="all">{statusPlaceholder}</option>
+        {statuses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+      </select>
+      <ChevronDown size={16} aria-hidden="true" />
+    </label>
+    <label className="customer-filter-select">
+      <select aria-label="Urutkan data" value={sortOrder} onChange={event => onSortChange?.(event.target.value)}>
+        {sortOptions.map(item => <option key={item.value} value={item.value}>{`Urutkan: ${item.label}`}</option>)}
+      </select>
+      <ChevronDown size={16} aria-hidden="true" />
+    </label>
+  </div>
 }
 
 export function EmptyState({ icon: Icon = FileText, title, description, action }) {

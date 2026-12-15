@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Download, MessageCircle, Paperclip, Plus, Search, Send, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { portalPagePath } from '../utils/portalRoutes'
 import { formatDateForLanguage, translateCurrent, useI18n } from '../i18n.jsx'
-import { EmptyState, FormField, Skeleton, StatusBadge } from './PortalUI'
+import { EmptyState, FilterBar, FormField, Skeleton, StatusBadge } from './PortalUI'
 import {
   createSupportTicket,
   createTicketAttachmentUrl,
@@ -56,6 +56,9 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', startC
   const [mobileView, setMobileView] = useState(selectedTicketId || startCreating ? 'detail' : 'list')
   const [body, setBody] = useState('')
   const [files, setFiles] = useState([])
+  const messageInputRef = useRef(null)
+  const messageListRef = useRef(null)
+  const sendingRef = useRef(false)
   const [internalNote, setInternalNote] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -196,28 +199,42 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', startC
 
   const sendReply = async event => {
     event.preventDefault()
-    if (!selected) return
+    if (!selected || !body.trim() || sendingRef.current) return
+    sendingRef.current = true
     setBusy(true)
     setError('')
     setNotice('')
     try {
       await sendTicketReply({ ticket: selected, body, internalNote, files })
-    } catch (sendError) {
-      setError(sendError?.message || t('Balasan gagal dikirim.'))
+    } catch {
+      setError(t('Pesan gagal dikirim. Periksa koneksi lalu coba lagi.'))
+      sendingRef.current = false
       setBusy(false)
       return
     }
     setBody('')
     setFiles([])
     setInternalNote(false)
+    setNotice(t('Pesan terkirim'))
     try {
       await refresh()
-      setNotice(t('Balasan berhasil dikirim.'))
-    } catch (loadError) {
-      setError(t('Balasan berhasil dikirim, tetapi riwayat gagal diperbarui: {error}', { error: loadError?.message || t('muat ulang halaman.') }))
+    } catch {
+      setError(t('Pesan terkirim, tetapi percakapan gagal diperbarui.'))
     } finally {
+      sendingRef.current = false
       setBusy(false)
     }
+    requestAnimationFrame(() => {
+      const messageList = messageListRef.current
+      messageList?.scrollTo({ top: messageList.scrollHeight, behavior: 'smooth' })
+      messageInputRef.current?.focus()
+    })
+  }
+
+  const handleMessageKeyDown = event => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    if (body.trim() && !busy) void sendReply(event)
   }
 
   const updateTicket = async event => {
@@ -282,11 +299,18 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', startC
     {error && <div className="support-retry" role="alert"><span>{displayError}</span><button className="table-action" onClick={() => void retryLoad()}>{t('Muat ulang')}</button></div>}
     <aside className="support-inbox panel">
       <header><div><span>{customer ? t('RIWAYAT DUKUNGAN') : t('SUPPORT & SLA')}</span><h2>{customer ? t('Tiket saya') : t('Tiket ditugaskan')}</h2></div>{canCreate && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate(portalPagePath(role, 'Support')) }}><Plus size={14} />{t('Buat tiket')}</button>}</header>
-      {!!tickets.length && <div className="conversation-list-controls">
-        <label><Search size={16} aria-hidden="true" /><input value={ticketQuery} onChange={event => setTicketQuery(event.target.value)} placeholder={t('Cari tiket...')} aria-label={t('Cari tiket')} /></label>
-        <select value={ticketStatus} onChange={event => setTicketStatus(event.target.value)} aria-label={t('Filter tiket berdasarkan status')}><option value="all">{t('Semua status')}</option>{ticketStatuses.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select>
-        <select value={ticketSort} onChange={event => setTicketSort(event.target.value)} aria-label={t('Urutkan tiket')}><option value="newest">{t('Pembaruan terbaru')}</option><option value="oldest">{t('Pembaruan terlama')}</option></select>
-      </div>}
+      {!!tickets.length && <FilterBar
+        query={ticketQuery}
+        onQueryChange={setTicketQuery}
+        searchPlaceholder={t('Cari tiket...')}
+        status={ticketStatus}
+        onStatusChange={setTicketStatus}
+        statuses={ticketStatuses.map(([value, label]) => ({ value, label: t(label) }))}
+        sortOrder={ticketSort}
+        onSortChange={setTicketSort}
+        sortOptions={[{ value: 'newest', label: t('Pembaruan terbaru') }, { value: 'oldest', label: t('Pembaruan terlama') }]}
+        variant="stacked"
+      />}
       {loading && <Skeleton rows={4} label={t('Memuat tiket...')} />}
       {!loading && !tickets.length && <EmptyState icon={MessageCircle} title={customer ? t('Belum ada tiket support.') : t('Tidak ada tiket yang dapat diakses akun ini.')} description={customer ? t('Jika mengalami kendala, buat tiket agar tim kami dapat membantu.') : ''} action={canCreate && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate(portalPagePath(role, 'Support')) }}><Plus size={14} />{t('Buat tiket')}</button>} />}
       {!loading && tickets.length > 0 && !visibleTickets.length && <EmptyState icon={Search} title={t('Tiket tidak ditemukan')} description={t('Ubah kata pencarian atau filter status.')} />}
@@ -323,7 +347,7 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', startC
           <button type="submit" className="table-action" disabled={busy}>{busy ? t('Menyimpan...') : t('Simpan perubahan')}</button>
         </form>}
         {selected.resolution && <div className="support-resolution-view"><strong>{t('Resolusi')}</strong><p>{selected.resolution}</p></div>}
-        <div className="support-messages" aria-live="polite">
+        <div className="support-messages" aria-live="polite" ref={messageListRef}>
           {(selected.messages || []).map(message => <article key={message.id} className={`support-message ${message.sender_id === profile.id ? 'own' : ''} ${message.is_internal_note ? 'internal' : ''}`}>
             <header><strong>{message.is_internal_note ? t('Catatan internal') : message.sender_id === profile.id ? t('Anda') : customer ? t('Tim Support') : t('Pelanggan')}</strong><time>{formatTicketDate(message.created_at)}</time></header>
             <p>{message.body}</p>
@@ -332,9 +356,10 @@ function SupportCenter({ profile, role, companyId, selectedTicketId = '', startC
           {!selected.messages?.length && <p className="support-state">{t('Belum ada balasan.')}</p>}
         </div>
         {(selected.status !== 'closed' && (customer ? !['resolved', 'closed'].includes(selected.status) : canManage)) && <form className="support-composer" onSubmit={sendReply}>
-          <textarea value={body} onChange={event => setBody(event.target.value)} rows="2" maxLength="10000" placeholder={internalNote ? t('Tulis catatan internal...') : t('Tulis balasan...')} aria-label={t('Tulis balasan')} />
+          <textarea ref={messageInputRef} value={body} onChange={event => setBody(event.target.value)} onKeyDown={handleMessageKeyDown} rows="2" maxLength="10000" placeholder={internalNote ? t('Tulis catatan internal...') : t('Tulis balasan...')} aria-label={t('Tulis balasan')} />
+          <small className="message-composer-hint">{t('Tekan Enter untuk mengirim, Shift+Enter untuk baris baru')}</small>
           {canManage && <label className="support-internal-toggle"><input type="checkbox" checked={internalNote} onChange={event => setInternalNote(event.target.checked)} />{t('Catatan internal (tidak terlihat customer)')}</label>}
-          <div className="support-composer-actions"><label className="attachment-picker"><Paperclip size={15} />{t('Lampirkan file')}<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setFiles(Array.from(event.target.files || []))} /></label>{files.length > 0 && <span>{files.map(file => file.name).join(', ')}</span>}<button type="submit" className="primary-button" disabled={busy}><Send size={14} />{busy ? t('Mengirim...') : t('Kirim balasan')}</button></div>
+          <div className="support-composer-actions"><label className="attachment-picker"><Paperclip size={15} />{t('Lampirkan file')}<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setFiles(Array.from(event.target.files || []))} /></label>{files.length > 0 && <span>{files.map(file => file.name).join(', ')}</span>}<button type="submit" className="primary-button" disabled={busy || !body.trim()}><Send size={14} />{busy ? t('Mengirim...') : t('Kirim balasan')}</button></div>
         </form>}
       </>}
     </div>
