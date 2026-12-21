@@ -3,13 +3,16 @@ import {
   AlertCircle, CheckCircle2, ChevronDown, ChevronRight, CircleDot, Clock3, FileText,
   LoaderCircle, Search, X, XCircle,
 } from 'lucide-react'
+import { translateCurrent } from '../i18n.jsx'
+
+const t = translateCurrent
 
 export function Breadcrumb({ items = [] }) {
   if (!items.length) return null
-  return <nav className="portal-breadcrumb" aria-label="Lokasi halaman">
+  return <nav className="portal-breadcrumb" aria-label={t('Lokasi halaman')}>
     {items.map((item, index) => <span key={`${item}-${index}`}>
       {index > 0 && <ChevronRight size={14} aria-hidden="true" />}
-      <span aria-current={index === items.length - 1 ? 'page' : undefined}>{item}</span>
+      <span aria-current={index === items.length - 1 ? 'page' : undefined}>{t(item)}</span>
     </span>)}
   </nav>
 }
@@ -19,9 +22,9 @@ export function PageHeader({ eyebrow, title, description, actions, breadcrumb })
     {breadcrumb && <Breadcrumb items={breadcrumb} />}
     <div className="portal-page-header-content">
       <div>
-        {eyebrow && <p>{eyebrow}</p>}
-        <h1>{title}</h1>
-        {description && <span>{description}</span>}
+        {eyebrow && <p>{t(eyebrow)}</p>}
+        <h1>{t(title)}</h1>
+        {description && <span>{t(description)}</span>}
       </div>
       {actions && <div className="portal-page-actions">{actions}</div>}
     </div>
@@ -31,7 +34,7 @@ export function PageHeader({ eyebrow, title, description, actions, breadcrumb })
 export function StatCard({ icon: Icon, label, value, detail, progress, tone = 'blue', href, onClick }) {
   const content = <>
     <span className={`portal-stat-icon ${tone}`}>{Icon && <Icon size={19} aria-hidden="true" />}</span>
-    <span className="portal-stat-copy"><span>{label}</span><strong>{value}</strong>{detail && <small>{detail}</small>}{progress !== undefined && <span className="portal-stat-progress"><i style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} /></span>}</span>
+    <span className="portal-stat-copy"><span>{t(label)}</span><strong>{value}</strong>{detail && <small>{t(detail)}</small>}{progress !== undefined && <span className="portal-stat-progress"><i style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} /></span>}</span>
     {href && <ChevronRight size={17} aria-hidden="true" />}
   </>
   if (href) return <a className="portal-stat-card" href={href}>{content}</a>
@@ -68,11 +71,11 @@ export function StatusBadge({ status, label, className = '' }) {
       : ['review', 'pending', 'pending_verification', 'submitted', 'unpaid'].includes(status)
         ? 'review'
         : 'in-progress'
-  return <em className={`status-badge ${tone} ${className}`}><Icon size={13} aria-hidden="true" /><span>{label}</span></em>
+  return <em className={`status-badge ${tone} ${className}`}><Icon size={13} aria-hidden="true" /><span>{t(label)}</span></em>
 }
 
 export function DataTable({ children, label }) {
-  return <div className="responsive-table" role="region" aria-label={label} tabIndex={0}>{children}</div>
+  return <div className="responsive-table" role="region" aria-label={t(label)} tabIndex={0}>{children}</div>
 }
 
 export function FilterBar({
@@ -92,19 +95,19 @@ export function FilterBar({
   return <div className={`customer-filter-bar${variant === 'stacked' ? ' is-stacked' : ''}`}>
     <label className="customer-filter-search">
       <Search size={16} aria-hidden="true" />
-      <input value={query} onChange={event => onQueryChange?.(event.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
-      {query && <button type="button" onClick={() => onQueryChange?.('')} aria-label="Hapus pencarian"><X size={15} /></button>}
+      <input value={query} onChange={event => onQueryChange?.(event.target.value)} placeholder={t(searchPlaceholder)} aria-label={t(searchPlaceholder)} />
+      {query && <button type="button" onClick={() => onQueryChange?.('')} aria-label={t('Hapus pencarian')}><X size={15} /></button>}
     </label>
     <label className="customer-filter-select">
-      <select aria-label={statusAriaLabel} value={status} onChange={event => onStatusChange?.(event.target.value)}>
-        <option value="all">{statusPlaceholder}</option>
-        {statuses.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+      <select aria-label={t(statusAriaLabel)} value={status} onChange={event => onStatusChange?.(event.target.value)}>
+        <option value="all">{t(statusPlaceholder)}</option>
+        {statuses.map(item => <option key={item.value} value={item.value}>{t(item.label)}</option>)}
       </select>
       <ChevronDown size={16} aria-hidden="true" />
     </label>
     <label className="customer-filter-select">
-      <select aria-label="Urutkan data" value={sortOrder} onChange={event => onSortChange?.(event.target.value)}>
-        {sortOptions.map(item => <option key={item.value} value={item.value}>{`Urutkan: ${item.label}`}</option>)}
+      <select aria-label={t('Urutkan data')} value={sortOrder} onChange={event => onSortChange?.(event.target.value)}>
+        {sortOptions.map(item => <option key={item.value} value={item.value}>{`${t('Urutkan')}: ${t(item.label)}`}</option>)}
       </select>
       <ChevronDown size={16} aria-hidden="true" />
     </label>
@@ -114,8 +117,8 @@ export function FilterBar({
 export function EmptyState({ icon: Icon = FileText, title, description, action }) {
   return <div className="portal-empty-state">
     <span>{Icon && <Icon size={23} aria-hidden="true" />}</span>
-    <strong>{title}</strong>
-    {description && <p>{description}</p>}
+    <strong>{t(title)}</strong>
+    {description && <p>{t(description)}</p>}
     {action}
   </div>
 }
@@ -123,15 +126,15 @@ export function EmptyState({ icon: Icon = FileText, title, description, action }
 export function ErrorState({ message, onRetry }) {
   return <div className="portal-error-state" role="alert">
     <AlertCircle size={19} aria-hidden="true" />
-    <span>{message}</span>
-    {onRetry && <button className="table-action" type="button" onClick={onRetry}>Coba lagi</button>}
+    <span>{t(message)}</span>
+    {onRetry && <button className="table-action" type="button" onClick={onRetry}>{t('Coba lagi')}</button>}
   </div>
 }
 
 export function Skeleton({ rows = 3, label = 'Memuat data' }) {
-  return <div className="portal-skeleton" role="status" aria-label={label}>
+  return <div className="portal-skeleton" role="status" aria-label={t(label)}>
     {Array.from({ length: rows }, (_, index) => <i key={index} />)}
-    <span className="sr-only">{label}</span>
+    <span className="sr-only">{t(label)}</span>
   </div>
 }
 
@@ -148,15 +151,15 @@ export function ConfirmDialog({ title, description, confirmLabel = 'Ya, lanjutka
     if (event.target === event.currentTarget && !busy) onCancel()
   }}>
     <section className="portal-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="portal-confirm-title" aria-describedby="portal-confirm-description">
-      <button className="portal-dialog-close" type="button" aria-label="Tutup" onClick={onCancel} disabled={busy}><X size={18} /></button>
+      <button className="portal-dialog-close" type="button" aria-label={t('Tutup')} onClick={onCancel} disabled={busy}><X size={18} /></button>
       <span className="portal-confirm-icon"><AlertCircle size={21} aria-hidden="true" /></span>
-      <h2 id="portal-confirm-title">{title}</h2>
-      <p id="portal-confirm-description">{description}</p>
+      <h2 id="portal-confirm-title">{t(title)}</h2>
+      <p id="portal-confirm-description">{t(description)}</p>
       <footer>
-        <button className="secondary-button" type="button" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
+        <button className="secondary-button" type="button" onClick={onCancel} disabled={busy}>{t(cancelLabel)}</button>
         <button className="primary-button danger-button" type="button" onClick={onConfirm} disabled={busy}>
           {busy && <LoaderCircle size={15} className="portal-spin" aria-hidden="true" />}
-          {busy ? 'Menyimpan...' : confirmLabel}
+          {busy ? t('Menyimpan...') : t(confirmLabel)}
         </button>
       </footer>
     </section>
@@ -165,16 +168,16 @@ export function ConfirmDialog({ title, description, confirmLabel = 'Ya, lanjutka
 
 export function FormField({ label, hint, children, className = '' }) {
   return <label className={`portal-form-field ${className}`}>
-    <span>{label}</span>
+    <span>{t(label)}</span>
     {children}
-    {hint && <small>{hint}</small>}
+    {hint && <small>{t(hint)}</small>}
   </label>
 }
 
 export function Toast({ children, onClose, type = 'success' }) {
   return <div className={`toast-message ${type === 'error' ? 'auth-error-toast' : ''}`} role={type === 'error' ? 'alert' : 'status'}>
     {type === 'error' ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
-    <span>{children}</span>
-    {onClose && <button onClick={onClose} aria-label="Tutup notifikasi"><X size={15} /></button>}
+    <span>{t(children)}</span>
+    {onClose && <button onClick={onClose} aria-label={t('Tutup notifikasi')}><X size={15} /></button>}
   </div>
 }

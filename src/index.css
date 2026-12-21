@@ -887,6 +887,53 @@ button { border: 0; }
 .marketing-nav .language-dropdown button:focus-visible { background: #f0f5fb; color: #1b5b9e; }
 .marketing-nav .language-dropdown button[aria-checked="true"] { color: #1b5b9e; font-weight: 700; }
 
+.portal-topbar .language-switcher { position: relative; }
+.portal-topbar .language {
+  width: auto;
+  height: 34px;
+  min-width: 62px;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 7px;
+  border: 1px solid #e4e9ef;
+  border-radius: 7px;
+  background: #fff;
+  color: #31445d;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.portal-topbar .language-dropdown {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 7px);
+  right: 0;
+  width: 190px;
+  padding: 5px;
+  border: 1px solid #e8edf3;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(13,37,69,.17);
+}
+.portal-topbar .language-dropdown button {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: #fff;
+  color: #364861;
+  font-size: 12px;
+  text-align: left;
+}
+.portal-topbar .language-dropdown button:hover,
+.portal-topbar .language-dropdown button:focus-visible { background: #f0f5fb; color: #1b5b9e; }
+.portal-topbar .language-dropdown button[aria-checked="true"] { color: #1b5b9e; font-weight: 700; }
+
 @media (max-width: 760px) {
   .marketing-nav { height: 70px; padding-inline: 16px; }
   .marketing-nav .brand-link {
