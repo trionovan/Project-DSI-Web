@@ -112,7 +112,7 @@ function PublicWebsite({ path, navigate, openRequest }) {
   const headerRef = useRef(null)
   const scrolled = useNavScroll()
   const page = path === '/product' ? 'product' : path === '/news' ? 'news' : path.startsWith('/news/') ? 'article' : 'home'
-  const article = newsArticles.find(item => path.endsWith(item.slug))
+  const article = newsArticles.find(item => path === `/news/${item.slug}`)
   const go = (event, destination) => {
     event.preventDefault()
     setMenuOpen(false)
@@ -143,7 +143,7 @@ function PublicWebsite({ path, navigate, openRequest }) {
     }
   }, [menuOpen])
 
-  const articles = newsArticles.filter(item => (activeCategory === 'ALL' || item.category === activeCategory) && `${item.title} ${item.excerpt}`.toLowerCase().includes(search.toLowerCase()))
+  const articles = newsArticles.filter(item => (activeCategory === 'ALL' || item.category === activeCategory) && `${item.title} ${item.excerpt} ${t(item.title)} ${t(item.excerpt)}`.toLowerCase().includes(search.toLowerCase()))
   useScrollReveal(`${page}|${activeCategory}|${search}`)
 
   return (
@@ -430,11 +430,78 @@ function ProtectedPortal({ portalRoute, navigate, search, path }) {
   return <PortalDashboard navigate={navigate} search={search} path={path} />
 }
 
+function DemoRequestModal({ onClose }) {
+  const { t } = useI18n()
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [company, setCompany] = useState('')
+  const [message, setMessage] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+
+  useEffect(() => {
+    const onKeyDown = event => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  const submit = event => {
+    event.preventDefault()
+    setSubmitted(true)
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="demo-request-title"
+      onClick={event => { if (event.target === event.currentTarget) onClose() }}
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15, 23, 42, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+    >
+      <section className="app-modal" style={{ width: '100%', maxWidth: '480px', background: '#ffffff', color: '#0f172a', borderRadius: '16px', boxShadow: '0 24px 60px rgba(15, 23, 42, 0.2)' }}>
+        <header style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem' }}>
+          <div>
+            <span>ESIKATERP · DSI</span>
+            <h2 id="demo-request-title">{t('Request a demo')}</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label={t('Close notification')} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#475569', padding: '4px' }}>
+            <X size={18} />
+          </button>
+        </header>
+        {submitted ? (
+          <div style={{ padding: '0 1.5rem 1.5rem' }}>
+            <p className="auth-message success" role="status" style={{ marginBottom: '1rem' }}>
+              <CircleCheck size={17} style={{ verticalAlign: 'text-bottom', marginRight: '6px' }} />
+              {t('Permintaan demo berhasil dikirim. Tim kami akan segera menghubungi Anda.')}
+            </p>
+            <footer>
+              <button type="button" className="primary-button" onClick={onClose}>{t('Tutup')}</button>
+            </footer>
+          </div>
+        ) : (
+          <form onSubmit={submit}>
+            <label>{t('Nama')}<input type="text" required value={name} onChange={event => setName(event.target.value)} /></label>
+            <label>{t('Email')}<input type="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>
+            <label>{t('Perusahaan')}<input type="text" required value={company} onChange={event => setCompany(event.target.value)} /></label>
+            <label>{t('Pesan')}<textarea rows="3" value={message} onChange={event => setMessage(event.target.value)} style={{ width: '100%', padding: '0.65rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', font: 'inherit', resize: 'vertical' }} /></label>
+            <footer style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button type="button" className="secondary-button" onClick={onClose}>{t('Batal')}</button>
+              <button type="submit" className="primary-button">{t('Kirim')}</button>
+            </footer>
+          </form>
+        )}
+      </section>
+    </div>
+  )
+}
+
 function App() {
   const { t } = useI18n()
   const [path, setPath] = useState(() => normalizePath(window.location.pathname))
   const [search, setSearch] = useState(() => window.location.search)
   const [notice, setNotice] = useState('')
+  const [demoOpen, setDemoOpen] = useState(false)
   const navigate = useCallback((destination, { replace = false } = {}) => {
     const target = new URL(destination, window.location.origin)
     const nextPath = normalizePath(target.pathname)
@@ -466,11 +533,12 @@ function App() {
   const portalRoute = getPortalRoute(path)
 
   return <>
-    {publicRoute && <PublicWebsite path={path} navigate={navigate} openRequest={() => setNotice(t('Permintaan demo akan tersedia setelah modul konsultasi diintegrasikan.'))} />}
+    {publicRoute && <PublicWebsite path={path} navigate={navigate} openRequest={() => setDemoOpen(true)} />}
     {path === '/login' && <LoginPage navigate={navigate} />}
     {path === '/reset-password' && <ResetPasswordPage navigate={navigate} />}
     {portalRoute && <ProtectedPortal portalRoute={portalRoute} navigate={navigate} search={search} path={path} />}
     {!publicRoute && !['/login', '/reset-password'].includes(path) && !portalRoute && <Redirect to="/" navigate={navigate} />}
+    {demoOpen && <DemoRequestModal onClose={() => setDemoOpen(false)} />}
     {notice && <div className="toast-message" role="status"><CircleCheck size={17} />{notice}<button onClick={() => setNotice('')} aria-label={t('Close notification')}><X size={15} /></button></div>}
   </>
 }
