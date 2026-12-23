@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, CircleCheck, ClipboardCheck, Factory, FileCheck2, Menu, Package, Search, ShieldCheck, Boxes, Workflow, X } from 'lucide-react'
 import { useAuth } from './hooks/useAuth'
+import { ThemeToggle } from './context/ThemeContext.jsx'
 import { dashboardPath, getPortalRoute } from './utils/portalRoutes'
 import { LanguageSwitcher, useI18n } from './i18n.jsx'
 import './index.css'
@@ -159,12 +160,14 @@ function PublicWebsite({ path, navigate, openRequest }) {
             <button className="text-button" type="button" onClick={() => { setMenuOpen(false); navigate('/login') }}>{t('Sign in')} <ArrowRight size={14} /></button>
             <button className="primary-button" type="button" onClick={requestDemo}>{t('Request a demo')} <ArrowRight size={15} /></button>
             <LanguageSwitcher />
+            <ThemeToggle />
           </div>
         </nav>
         <div className="nav-actions">
           <button className="text-button" type="button" onClick={() => navigate('/login')}>{t('Sign in')} <ArrowRight size={13} /></button>
           <button className="primary-button" type="button" onClick={openRequest}>{t('Request a demo')} <ArrowRight size={15} /></button>
           <LanguageSwitcher />
+          <ThemeToggle />
         </div>
       </header>
       <main>
@@ -269,7 +272,7 @@ const roleLabels = {
 
 function AuthFormFrame({ title, children, navigate }) {
   const { t } = useI18n()
-  return <main className="auth-page"><a className="auth-brand" href="/" onClick={event => { event.preventDefault(); navigate('/') }}><Logo /></a><section className="app-modal auth-card"><header><div><span>ESIKATERP · DSI</span><h1>{title}</h1></div></header>{children}</section><p className="auth-footnote">{t('Akses hanya untuk akun yang disiapkan administrator DSI.')}</p></main>
+  return <main className="auth-page"><a className="auth-brand" href="/" onClick={event => { event.preventDefault(); navigate('/') }}><Logo /></a><ThemeToggle /><section className="app-modal auth-card"><header><div><span>ESIKATERP · DSI</span><h1>{title}</h1></div></header>{children}</section><p className="auth-footnote">{t('Akses hanya untuk akun yang disiapkan administrator DSI.')}</p></main>
 }
 
 function LoginPage({ navigate }) {
@@ -459,13 +462,13 @@ function DemoRequestModal({ onClose }) {
       onClick={event => { if (event.target === event.currentTarget) onClose() }}
       style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(15, 23, 42, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
     >
-      <section className="app-modal" style={{ width: '100%', maxWidth: '480px', background: '#ffffff', color: '#0f172a', borderRadius: '16px', boxShadow: '0 24px 60px rgba(15, 23, 42, 0.2)' }}>
+      <section className="app-modal" style={{ width: '100%', maxWidth: '480px', background: 'var(--theme-surface)', color: 'var(--theme-text)', borderRadius: '16px', boxShadow: '0 24px 60px rgba(15, 23, 42, 0.2)' }}>
         <header style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem' }}>
           <div>
             <span>ESIKATERP · DSI</span>
             <h2 id="demo-request-title">{t('Request a demo')}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label={t('Close notification')} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#475569', padding: '4px' }}>
+          <button type="button" onClick={onClose} aria-label={t('Close notification')} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--theme-muted)', padding: '4px' }}>
             <X size={18} />
           </button>
         </header>
@@ -484,7 +487,7 @@ function DemoRequestModal({ onClose }) {
             <label>{t('Nama')}<input type="text" required value={name} onChange={event => setName(event.target.value)} /></label>
             <label>{t('Email')}<input type="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>
             <label>{t('Perusahaan')}<input type="text" required value={company} onChange={event => setCompany(event.target.value)} /></label>
-            <label>{t('Pesan')}<textarea rows="3" value={message} onChange={event => setMessage(event.target.value)} style={{ width: '100%', padding: '0.65rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', font: 'inherit', resize: 'vertical' }} /></label>
+            <label>{t('Pesan')}<textarea rows="3" value={message} onChange={event => setMessage(event.target.value)} style={{ width: '100%', padding: '0.65rem 0.75rem', borderRadius: '8px', border: '1px solid var(--theme-border)', font: 'inherit', resize: 'vertical' }} /></label>
             <footer style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button type="button" className="secondary-button" onClick={onClose}>{t('Batal')}</button>
               <button type="submit" className="primary-button">{t('Kirim')}</button>

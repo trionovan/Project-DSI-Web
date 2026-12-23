@@ -32,7 +32,7 @@ html { scroll-behavior: smooth; }
 }
 .marketing-nav.is-scrolled {
   height: 64px;
-  background: rgba(255, 255, 255, .96);
+  background: color-mix(in srgb, var(--theme-surface) 96%, transparent);
   box-shadow: 0 8px 30px rgba(15, 23, 42, .08);
 }
 .marketing-nav::before {
@@ -72,9 +72,7 @@ html { scroll-behavior: smooth; }
   position: absolute;
   inset: -12% 0;
   z-index: -1;
-  background-image:
-    linear-gradient(90deg, rgba(255, 255, 255, .94), rgba(244, 247, 250, .88) 56%, rgba(255, 255, 255, .8)),
-    url("/hero-bg.jpg");
+  background-image: var(--theme-hero-image-overlay), url("/hero-bg.jpg");
   background-position: center;
   background-size: cover;
   translate: 0 calc(var(--scroll-y, 0) * .1px);
@@ -202,15 +200,15 @@ html { scroll-behavior: smooth; }
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   overflow: hidden;
-  border: 1px solid #e6edf4;
+  border: 1px solid var(--theme-border);
   border-radius: 16px;
-  background: #fff;
+  background: var(--theme-surface);
   box-shadow: 0 24px 60px rgba(16, 43, 75, .16);
   animation: riseIn .9s cubic-bezier(.2, .7, .2, 1) 1.4s backwards;
 }
 .stat { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 28px 26px; transition: background .25s; }
-.stat + .stat::before { content: ""; position: absolute; left: 0; top: 22%; height: 56%; width: 1px; background: #e6edf4; }
-.stat:hover { background: #f4f9fe; }
+.stat + .stat::before { content: ""; position: absolute; left: 0; top: 22%; height: 56%; width: 1px; background: var(--theme-accent-surface); }
+.stat:hover { background: var(--theme-accent-surface); }
 .stat strong {
   font: 700 42px/1 "Segoe UI", Arial, sans-serif;
   letter-spacing: -1.5px;
@@ -220,14 +218,14 @@ html { scroll-behavior: smooth; }
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.stat span { color: #6b7b8e; font-size: 12px; line-height: 1.5; }
+.stat span { color: var(--theme-muted); font-size: 12px; line-height: 1.5; }
 
 /* ---------- Marquee modul ---------- */
 .home-marquee {
   overflow: hidden;
   padding: 28px 0;
   border-block: 1px solid #edf1f6;
-  background: #fff;
+  background: var(--theme-surface);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
@@ -237,10 +235,10 @@ html { scroll-behavior: smooth; }
   flex: 0 0 auto;
   margin-right: 14px;
   padding: 11px 19px;
-  border: 1px solid #dce8f3;
+  border: 1px solid var(--theme-border);
   border-radius: 999px;
-  background: #f5f9fd;
-  color: #32618e;
+  background: var(--theme-accent-surface);
+  color: var(--theme-accent-text);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
@@ -300,7 +298,7 @@ html { scroll-behavior: smooth; }
 }
 .pillar-grid article:hover::before { transform: scaleX(1); }
 .pillar-grid b { display: inline-block; transition: transform .3s ease, color .3s ease; }
-.pillar-grid article:hover b { transform: scale(1.18); color: #2471b9; }
+.pillar-grid article:hover b { transform: scale(1.18); color: var(--theme-accent-text); }
 
 .module-item > p { animation: dropIn .35s ease both; }
 .module-item > button svg { transition: transform .3s ease, background .3s ease; }
@@ -310,17 +308,17 @@ html { scroll-behavior: smooth; }
 .product-card-art::before { animation: drift 9s ease-in-out infinite alternate; }
 .product-card-art::after { animation: drift 12s ease-in-out infinite alternate-reverse; }
 .product-number { transition: transform .3s ease, color .3s ease; }
-.public-product-card:hover .product-number { transform: scale(1.15); color: #2471b9; }
+.public-product-card:hover .product-number { transform: scale(1.15); color: var(--theme-accent-text); }
 
 .news-card-image { transition: filter .4s ease; }
 .news-card:hover .news-card-image { filter: saturate(1.2) brightness(1.06); }
 .news-card-content h3 { transition: color .2s ease; }
-.news-card:hover .news-card-content h3 { color: #2471b9; }
+.news-card:hover .news-card-content h3 { color: var(--theme-accent-text); }
 .news-card:hover .inline-link svg { transform: translateX(4px); }
 
 /* CTA dengan gradient bergerak */
 .public-cta.marketing-container {
-  background: linear-gradient(120deg, #f5f8fb, #e1eefb 50%, #f5f8fb);
+  background: linear-gradient(120deg, var(--theme-accent-surface), var(--theme-accent-surface) 50%, var(--theme-accent-surface));
   background-size: 220% 100%;
   animation: shimmer 12s ease-in-out infinite;
 }
@@ -383,7 +381,7 @@ html { scroll-behavior: smooth; }
   .stat { padding: 20px 18px; }
   .stat strong { font-size: 32px; }
   .stat:nth-child(3)::before { display: none; }
-  .stat:nth-child(n + 3) { border-top: 1px solid #e6edf4; }
+  .stat:nth-child(n + 3) { border-top: 1px solid var(--theme-border); }
 }
 
 /* ---------- Reduce motion ---------- */
