@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Bell, Download, MessageCircle, Paperclip, Send, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Bell, Download, MessageCircle, Paperclip, Search, Send, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import {
   assignConsultation,
@@ -18,6 +18,7 @@ import {
 } from '../services/messagingService'
 import { portalPagePath } from '../utils/portalRoutes'
 import { formatDateForLanguage, formatRelativeForLanguage, useI18n } from '../i18n.jsx'
+import { EmptyState, FilterBar, FormField, Skeleton, StatusBadge } from './PortalUI'
 
 const statusLabels = {
   new: 'Baru',
@@ -165,6 +166,12 @@ export default function ConsultationCenter({ profile, role, search = '', convers
   const [notice, setNotice] = useState('')
   const [body, setBody] = useState('')
   const [files, setFiles] = useState([])
+  const messageInputRef = useRef(null)
+  const messageListRef = useRef(null)
+  const sendingRef = useRef(false)
+  const [conversationQuery, setConversationQuery] = useState('')
+  const [conversationStatus, setConversationStatus] = useState('all')
+  const [conversationSort, setConversationSort] = useState('newest')
   const selected = useMemo(() => conversations.find(conversation =>
     conversation.id === initialConversationId
     || conversation.consultation_request_id === initialConversationId
@@ -173,6 +180,16 @@ export default function ConsultationCenter({ profile, role, search = '', convers
   const selectedId = selected?.id || ''
   const messagesLoading = Boolean(selectedId && loadedConversationId !== selectedId)
   const newRequestsCount = useMemo(() => conversations.filter(conversation => conversation.request?.status === 'new').length, [conversations])
+  const visibleConversations = useMemo(() => {
+    const normalizedQuery = conversationQuery.trim().toLocaleLowerCase('id')
+    return conversations
+      .filter(conversation => conversationStatus === 'all' || (conversation.request?.status || 'message') === conversationStatus)
+      .filter(conversation => !normalizedQuery || `${conversation.subject} ${conversation.company?.name || ''} ${conversation.request?.requester?.full_name || ''}`.toLocaleLowerCase('id').includes(normalizedQuery))
+      .sort((left, right) => {
+        const comparison = new Date(left.last_message_at || left.created_at || 0).getTime() - new Date(right.last_message_at || right.created_at || 0).getTime()
+        return conversationSort === 'oldest' ? comparison : -comparison
+      })
+  }, [conversationQuery, conversationSort, conversationStatus, conversations])
 
   const refreshConversations = useCallback(async () => {
     const result = await listConversations(profile.id)
@@ -328,20 +345,39 @@ export default function ConsultationCenter({ profile, role, search = '', convers
 
   const send = async event => {
     event.preventDefault()
-    if (!selected) return
+    if (!selected || !body.trim() || sendingRef.current) return
+    sendingRef.current = true
     setSubmitting(true)
     setError('')
+    setNotice('')
     try {
       await sendMessage({ conversation: selected, senderId: profile.id, body, files })
       setBody('')
       setFiles([])
-      await refreshMessages(selected.id)
-      await refreshConversations()
-    } catch (sendError) {
-      setError(sendError.message)
+      setNotice(t('Pesan terkirim'))
+      try {
+        await refreshMessages(selected.id)
+        await refreshConversations()
+      } catch {
+        setError(t('Pesan terkirim, tetapi percakapan gagal diperbarui.'))
+      }
+      requestAnimationFrame(() => {
+        const messageList = messageListRef.current
+        messageList?.scrollTo({ top: messageList.scrollHeight, behavior: 'smooth' })
+        messageInputRef.current?.focus()
+      })
+    } catch {
+      setError(t('Pesan gagal dikirim. Periksa koneksi lalu coba lagi.'))
     } finally {
+      sendingRef.current = false
       setSubmitting(false)
     }
+  }
+
+  const handleMessageKeyDown = event => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    if (body.trim() && !submitting) void send(event)
   }
 
   const changeStatus = async status => {
@@ -383,20 +419,41 @@ export default function ConsultationCenter({ profile, role, search = '', convers
   const activeMobileView = initialConversationId || initialRequestId ? 'detail' : mobileView
 
   const currentMobileView = creating ? 'detail' : activeMobileView
+  const displayError = /failed to fetch|networkerror|network request failed/i.test(error)
+    ? t('Gagal memuat data. Periksa koneksi lalu coba lagi.')
+    : error
 
   return <section className={`consultation-center mobile-${currentMobileView} ${creating ? 'creating' : ''}`} aria-label={t('Konsultasi dan pesan')}>
     <aside className="consultation-inbox">
       <header><div><span>{customer ? t('RIWAYAT KONSULTASI') : t('INBOX PELANGGAN')}</span><h2>{customer ? t('Percakapan') : t('Permintaan & pesan')}</h2></div>{customer && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate?.(portalPagePath(role, 'Konsultasi')) }}>{t('Ajukan konsultasi')}</button>}</header>
-      {loading && <p className="consultation-state">{t('Memuat percakapan...')}</p>}
-      {!loading && !conversations.length && <p className="consultation-state">{customer ? t('Belum ada konsultasi.') : t('Belum ada permintaan atau percakapan yang dapat diakses.')}</p>}
-      <div className="consultation-list">{conversations.map(conversation => <button key={conversation.id} className={`consultation-list-item ${selectedId === conversation.id ? 'active' : ''}`} onClick={() => void openConversation(conversation)}>
-        <span className="consultation-company">{conversation.company?.name || t('Perusahaan')}</span>
+      {!!conversations.length && <FilterBar
+        query={conversationQuery}
+        onQueryChange={setConversationQuery}
+        searchPlaceholder={t('Cari percakapan...')}
+        status={conversationStatus}
+        onStatusChange={setConversationStatus}
+        statuses={[...Object.entries(statusLabels).map(([value, label]) => ({ value, label: t(label) })), { value: 'message', label: t('Pesan') }]}
+        sortOrder={conversationSort}
+        onSortChange={setConversationSort}
+        sortOptions={[{ value: 'newest', label: t('Terbaru') }, { value: 'oldest', label: t('Terlama') }]}
+        variant="stacked"
+      />}
+      {loading && <Skeleton rows={4} label={t('Memuat percakapan...')} />}
+      {!loading && !conversations.length && <EmptyState icon={MessageCircle} title={customer ? t('Belum ada konsultasi.') : t('Belum ada permintaan atau percakapan yang dapat diakses.')} description={customer ? t('Ajukan konsultasi untuk menghubungi tim kami dan lanjutkan percakapan di sini.') : ''} action={customer && <button className="primary-button" onClick={() => { setCreating(true); setMobileView('detail'); onNavigate?.(`${portalPagePath(role, 'Konsultasi')}?new=consultation`) }}>{t('Ajukan konsultasi')}</button>} />}
+      {!loading && conversations.length > 0 && !visibleConversations.length && <EmptyState icon={Search} title={t('Percakapan tidak ditemukan')} description={t('Ubah kata pencarian atau filter status.')} />}
+      {!customer && isAdmin && newRequestsCount > 0 && <small className="consultation-unread-summary">{t('{count} permintaan baru belum dibaca', { count: newRequestsCount })}</small>}
+      <div className="consultation-list">{visibleConversations.map(conversation => <button key={conversation.id} className={`consultation-list-item ${selectedId === conversation.id ? 'active' : ''}`} onClick={() => void openConversation(conversation)}>
+        <span className="consultation-item-heading">
+          <span className="consultation-company">{conversation.company?.name || t('Perusahaan')}</span>
+          {conversation.last_message_at && <time dateTime={conversation.last_message_at}>{formatRelativeTime(conversation.last_message_at)}</time>}
+        </span>
         <strong>{conversation.subject}</strong>
-        <small>{conversation.request?.requester?.full_name || conversation.last_message_at && formatDate(conversation.last_message_at)}</small>
-        <span className={`status-badge ${conversation.request?.status === 'resolved' || conversation.request?.status === 'closed' ? 'paid' : 'in-progress'}`}>{t(statusLabels[conversation.request?.status] || 'Pesan')}</span>
-        {conversation.unread_count > 0 && <b className="consultation-unread">{conversation.unread_count}</b>}
+        <span className="consultation-item-meta">
+          <small>{conversation.request?.requester?.full_name || t('Anggota percakapan')}</small>
+          <StatusBadge status={conversation.request?.status || 'in_progress'} label={t(statusLabels[conversation.request?.status] || 'Pesan')} />
+          {conversation.unread_count > 0 && <b className="consultation-unread">{conversation.unread_count}</b>}
+        </span>
       </button>)}</div>
-      {!customer && isAdmin && <small className="consultation-unread-summary">{t('{count} permintaan baru belum dibaca', { count: newRequestsCount })}</small>}
     </aside>
 
     <div className="consultation-thread">
@@ -404,10 +461,10 @@ export default function ConsultationCenter({ profile, role, search = '', convers
       {creating && customer && <div className="consultation-form-panel">
         <header><div><span>{t('PERMINTAAN BARU')}</span><h2>{t('Jadwalkan konsultasi')}</h2></div><button onClick={returnToInbox} aria-label={t('Tutup formulir')}><X size={18} /></button></header>
         <form onSubmit={createRequest}>
-          <label>{t('Subjek')}<input name="subject" required maxLength="200" placeholder={t('Contoh: Implementasi modul warehouse')} /></label>
-          <label>{t('Kategori')}<select name="category" required defaultValue="Implementasi"><option>{t('Implementasi')}</option><option>{t('Produk')}</option><option>{t('Teknis')}</option><option>{t('Billing')}</option><option>{t('Lainnya')}</option></select></label>
-          <label>{t('Jadwal yang diinginkan (opsional)')}<input name="preferred_schedule" type="datetime-local" /></label>
-          <label>{t('Detail kebutuhan')}<textarea name="description" rows="5" required maxLength="10000" placeholder={t('Ceritakan kebutuhan atau pertanyaan Anda')} /></label>
+          <FormField label={t('Subjek')}><input name="subject" required maxLength="200" placeholder={t('Contoh: Implementasi modul warehouse')} /></FormField>
+          <FormField label={t('Kategori')}><select name="category" required defaultValue="Implementasi"><option>{t('Implementasi')}</option><option>{t('Produk')}</option><option>{t('Teknis')}</option><option>{t('Billing')}</option><option>{t('Lainnya')}</option></select></FormField>
+          <FormField label={t('Jadwal yang diinginkan (opsional)')}><input name="preferred_schedule" type="datetime-local" /></FormField>
+          <FormField label={t('Detail kebutuhan')}><textarea name="description" rows="5" required maxLength="10000" placeholder={t('Ceritakan kebutuhan atau pertanyaan Anda')} /></FormField>
           <button className="primary-button" type="submit" disabled={submitting}>{submitting ? t('Mengirim...') : t('Kirim permintaan')}</button>
         </form>
       </div>}
@@ -420,7 +477,7 @@ export default function ConsultationCenter({ profile, role, search = '', convers
           </div>}
         </header>
         {selected.request && <div className="consultation-request-details"><p>{selected.request.description}</p><small>{selected.request.preferred_schedule ? t('Jadwal diminta: {date}', { date: formatDate(selected.request.preferred_schedule) }) : t('Tidak ada jadwal khusus')} · {t('Prioritas')} {t(selected.request.priority)}</small></div>}
-        <div className="consultation-messages" aria-live="polite">
+        <div className="consultation-messages" aria-live="polite" ref={messageListRef}>
           {messagesLoading && <p className="consultation-state">{t('Memuat pesan...')}</p>}
           {!messagesLoading && !messages.length && <p className="consultation-state">{t('Belum ada pesan di percakapan ini.')}</p>}
           {messages.map(message => <article key={message.id} className={`message-bubble ${message.sender_id === profile.id ? 'own' : ''}`}>
@@ -430,11 +487,13 @@ export default function ConsultationCenter({ profile, role, search = '', convers
           </article>)}
         </div>
         <form className="message-composer" onSubmit={send}>
-          <textarea value={body} onChange={event => setBody(event.target.value)} rows="2" maxLength="10000" placeholder={t('Tulis balasan...')} aria-label={t('Tulis balasan')} />
-          <div className="message-composer-actions"><label className="attachment-picker"><Paperclip size={16} />{t('Lampirkan file')}<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setFiles(Array.from(event.target.files || []))} /></label>{files.length > 0 && <span>{files.map(file => file.name).join(', ')}</span>}<button className="primary-button" type="submit" disabled={submitting}><Send size={15} />{submitting ? t('Mengirim...') : t('Kirim')}</button></div>
+          <textarea ref={messageInputRef} value={body} onChange={event => setBody(event.target.value)} onKeyDown={handleMessageKeyDown} rows="2" maxLength="10000" placeholder={t('Tulis balasan...')} aria-label={t('Tulis balasan')} />
+          <small className="message-composer-hint">{t('Tekan Enter untuk mengirim, Shift+Enter untuk baris baru')}</small>
+          <div className="message-composer-actions"><label className="attachment-picker"><Paperclip size={16} />{t('Lampirkan file')}<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setFiles(Array.from(event.target.files || []))} /></label>{files.length > 0 && <span>{files.map(file => file.name).join(', ')}</span>}<button className="primary-button" type="submit" disabled={submitting || !body.trim()}><Send size={15} />{submitting ? t('Mengirim...') : t('Kirim')}</button></div>
         </form>
       </>}
     </div>
-    {(error || notice) && <div className={`consultation-feedback ${error ? 'error' : 'success'}`} role={error ? 'alert' : 'status'}>{error || notice}<button onClick={() => { setError(''); setNotice('') }} aria-label={t('Tutup')}><X size={14} /></button></div>}
+    {error && <div className="consultation-feedback error" role="alert">{displayError}<button onClick={() => setError('')} aria-label={t('Tutup')}><X size={14} /></button></div>}
+    {notice && <div className={`consultation-feedback success ${error ? 'stacked' : ''}`} role="status">{notice}<button onClick={() => setNotice('')} aria-label={t('Tutup')}><X size={14} /></button></div>}
   </section>
 }
