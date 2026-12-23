@@ -17,8 +17,8 @@ export function Breadcrumb({ items = [] }) {
   </nav>
 }
 
-export function PageHeader({ eyebrow, title, description, actions, breadcrumb }) {
-  return <header className="portal-page-header">
+export function PageHeader({ eyebrow, title, description, actions, breadcrumb, className = '' }) {
+  return <header className={`portal-page-header ${className}`.trim()}>
     {breadcrumb && <Breadcrumb items={breadcrumb} />}
     <div className="portal-page-header-content">
       <div>

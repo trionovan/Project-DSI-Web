@@ -11,7 +11,7 @@ import PaymentProofDialog from './PaymentProofDialog'
 import SupportCenter from './SupportCenter'
 import CustomerKnowledgeBase from './CustomerKnowledgeBase'
 import {
-  ConfirmDialog, DataTable, EmptyState, ErrorState, FilterBar, PageHeader, Skeleton, StatCard, StatusBadge, Toast,
+  ConfirmDialog, DataTable, EmptyState, ErrorState, FilterBar, PageHeader, Skeleton, StatusBadge, Toast,
 } from './PortalUI'
 import { getPortalRoute, portalPagePath } from '../utils/portalRoutes'
 import {
@@ -521,32 +521,44 @@ function CustomerPortal({ businessData, businessLoading, businessError, dashboar
           {globalSearchOpen && <div className="customer-global-search"><Search size={17} aria-hidden="true" /><input autoFocus value={globalSearchQuery} onChange={event => setGlobalSearchQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setGlobalSearchOpen(false) }} placeholder={t('Cari invoice, proyek, layanan, kontrak...')} aria-label={t('Cari data perusahaan')} />{globalSearchQuery && <div className="customer-global-search-results">{globalSearchResults.length ? globalSearchResults.map((item, index) => <button key={`${item.section}-${item.title}-${index}`} onClick={() => { setActive(item.section); setListQuery(globalSearchQuery); setListStatus('all'); setListSortOrder('asc'); setGlobalSearchOpen(false) }}><span><strong>{item.title}</strong><small>{t(item.section)} · {item.detail}</small></span><ChevronRight size={16} /></button>) : <p>{t('Tidak ada hasil yang cocok.')}</p>}</div>}</div>}
         </header>
         <div className="portal-content">
-          <PageHeader eyebrow={`${t('PORTAL PELANGGAN')} · ${companyName}`} title={active === 'Beranda' ? `${t('Selamat datang,')} ${displayName}` : t(active)} description={pageDescriptions[active]} breadcrumb={active === 'Beranda' ? [t('Beranda')] : [t('Beranda'), t(active)]} actions={pageAction} />
+          <PageHeader className={active === 'Beranda' ? 'customer-home-header' : ''} eyebrow={active === 'Beranda' ? undefined : `${t('PORTAL PELANGGAN')} · ${companyName}`} title={active === 'Beranda' ? `${t('Selamat datang,')} ${displayName}` : t(active)} description={active === 'Beranda' ? undefined : pageDescriptions[active]} breadcrumb={active === 'Beranda' ? undefined : [t('Beranda'), t(active)]} actions={pageAction} />
           <BusinessLoadState loading={businessLoading} error={businessError} onRetry={onRetry} />
           {active === 'Beranda' && <>
-            <section className="customer-action-center" aria-labelledby="customer-action-heading">
-              <header><span className="customer-action-mark"><Clock3 size={22} /></span><div><span>{t('RINGKASAN HARI INI')}</span><h2 id="customer-action-heading">{t('Perlu tindakan Anda')}</h2><p>{t('Hal penting yang bisa Anda selesaikan sekarang.')}</p></div><strong>{overdueInvoices.length + Number(Boolean(pendingApproval)) + Number(Boolean(latestTicketReply))}</strong></header>
-              {overdueInvoices.length > 0 && <div className="customer-action-list">{overdueInvoices.slice(0, 3).map(invoice => <article key={invoice.id}>
-                <span className="customer-action-type overdue"><WalletCards size={18} /></span><div><strong>{t('Tagihan jatuh tempo')}</strong><p>{invoice.number} · {formatCurrency(invoice.total)} · {t('jatuh tempo')} {formatBusinessDate(invoice.due_date)}</p></div>
-                <button className="primary-button" onClick={() => onUploadProof(invoice)}><Upload size={15} />{t('Kirim bukti')}</button>
-              </article>)}</div>}
-              {pendingApproval && <article className="customer-action-item">
-                <span className="customer-action-type approval"><FileText size={18} /></span><div><strong>{t('Persetujuan proyek menunggu')}</strong><p>{pendingApproval.title}</p></div>
-                <div className="customer-action-buttons"><button className="primary-button" disabled={Boolean(approvalBusyId)} onClick={() => void onApprovalDecision(pendingApproval.id, 'approved')}>{approvalBusyId === pendingApproval.id ? t('Menyimpan...') : t('Setujui')}</button><button className="customer-action-reject" disabled={Boolean(approvalBusyId)} onClick={() => setApprovalToReject(pendingApproval)}>{t('Tolak')}</button></div>
-              </article>}
-              {latestTicketReply && <article className="customer-action-item">
-                <span className="customer-action-type reply"><MessageCircle size={18} /></span><div><strong>{t('Balasan tiket support terbaru')}</strong><p>{latestTicketReply.detail}</p></div>
-                <button className="customer-action-secondary" onClick={() => navigateToSection('Support')}>{t('Lihat tiket')} <ArrowRight size={15} /></button>
-              </article>}
+            <section className="customer-home-attention" aria-labelledby="customer-home-attention-heading">
+              <h2 id="customer-home-attention-heading">{t('Perlu perhatian')}</h2>
+              <div className="customer-home-attention-list">
+                {overdueInvoices.slice(0, 3).map(invoice => <article className="customer-home-attention-row invoice" key={invoice.id}>
+                  <strong className="customer-home-attention-title">{t('Tagihan jatuh tempo')}</strong>
+                  <span className="customer-home-invoice-number">{invoice.number}</span>
+                  <strong className="customer-home-attention-amount">{formatCurrency(invoice.total)}</strong>
+                  <time className="customer-home-overdue-date">{t('Jatuh tempo')} {formatBusinessDate(invoice.due_date)}</time>
+                  <button className="primary-button" onClick={() => onUploadProof(invoice)}><Upload size={15} />{t('Kirim bukti bayar')}</button>
+                </article>)}
+                {pendingApproval && <article className="customer-home-attention-row">
+                  <div className="customer-home-attention-title"><strong>{t('Persetujuan proyek menunggu')}</strong><span>{pendingApproval.title}</span></div>
+                  <div className="customer-action-buttons"><button className="primary-button" disabled={Boolean(approvalBusyId)} onClick={() => void onApprovalDecision(pendingApproval.id, 'approved')}>{approvalBusyId === pendingApproval.id ? t('Menyimpan...') : t('Setujui')}</button><button className="customer-action-reject" disabled={Boolean(approvalBusyId)} onClick={() => setApprovalToReject(pendingApproval)}>{t('Tolak')}</button></div>
+                </article>}
+                {latestTicketReply && <article className="customer-home-attention-row">
+                  <div className="customer-home-attention-title"><strong>{t('Balasan tiket support terbaru')}</strong><span>{latestTicketReply.detail}</span></div>
+                  <button className="customer-action-secondary" onClick={() => navigateToSection('Support')}>{t('Lihat tiket')} <ArrowRight size={15} /></button>
+                </article>}
+              </div>
               {!overdueInvoices.length && !pendingApproval && !latestTicketReply && activityLoading && <Skeleton rows={2} label={t('Memeriksa pembaruan akun')} />}
-              {!overdueInvoices.length && !pendingApproval && !latestTicketReply && !activityLoading && <div className="customer-all-clear"><span><CircleCheck size={24} /></span><div><strong>{t('Semua beres')}</strong><p>{t('Tidak ada tagihan jatuh tempo, persetujuan, atau balasan tiket yang perlu ditindaklanjuti saat ini.')}</p></div></div>}
+              {!overdueInvoices.length && !pendingApproval && !latestTicketReply && !activityLoading && <p className="customer-home-attention-empty">{t('Tidak ada tagihan jatuh tempo, persetujuan, atau balasan tiket yang perlu ditindaklanjuti saat ini.')}</p>}
             </section>
-            <section className="customer-kpis">
-              <StatCard icon={Package} label={t('Layanan aktif')} value={`${companyServices.length}`} detail={t('Paket layanan')} onClick={() => navigateToSection('Layanan')} />
-              <StatCard icon={WalletCards} label={t('Tagihan belum lunas')} value={`${outstandingInvoices.length}`} detail={formatCurrency(outstandingTotal)} tone="amber" onClick={() => navigateToSection('Billing')} />
-              <StatCard icon={TrendingUp} label={t('Proyek berjalan')} value={`${activeProject ? 1 : 0}`} detail={`${progressPercent}% ${t('progres')}`} progress={progressPercent} tone="green" onClick={() => navigateToSection('Proyek')} />
+            <section className="customer-home-kpis" aria-label={t('Statistik akun')}>
+              <button className="customer-home-stat-card" type="button" onClick={() => navigateToSection('Layanan')}>
+                <span>{t('Layanan aktif')}</span><strong>{companyServices.length}</strong><small>{t('Paket layanan')}</small>
+              </button>
+              <button className="customer-home-stat-card" type="button" onClick={() => navigateToSection('Billing')}>
+                <span>{t('Tagihan belum lunas')}</span><strong>{outstandingInvoices.length}</strong><small>{formatCurrency(outstandingTotal)}</small>
+              </button>
+              <button className="customer-home-stat-card" type="button" onClick={() => navigateToSection('Proyek')}>
+                <span>{t('Proyek berjalan')}</span><strong>{activeProject ? 1 : 0}</strong><small>{progressPercent}% {t('progres')}</small>
+                <i className="customer-home-stat-progress"><i style={{ width: `${progressPercent}%` }} /></i>
+              </button>
             </section>
-            <section className="customer-project-feature">
+            <section className="customer-project-feature customer-home-project">
               <header><div><span>{t('PERJALANAN IMPLEMENTASI')}</span><h2>{activeProject?.name || t('Proyek Anda')}</h2><p>{activeProject ? `${progressPercent}% ${t('selesai')} · ${readableProjectPhase(activeProject.current_phase)}` : t('Tahapan proyek akan tampil setelah proyek dimulai.')}</p></div><button className="customer-link-button" onClick={() => navigateToSection('Proyek')}>{t('Semua proyek')} <ArrowRight size={16} /></button></header>
               {activeProject && activeProject.phases.length > 0
                 ?                 <div className="customer-project-stepper" aria-label={t('Progres proyek {percent}%', { percent: progressPercent })}>
