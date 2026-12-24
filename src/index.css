@@ -29,7 +29,7 @@
   --theme-warning-surface: #fbf3e5;
   --theme-danger-text: #b94d4d;
   --theme-danger-surface: #fff5f5;
-  --theme-hero-image-overlay: linear-gradient(90deg,rgba(255,255,255,.94),rgba(244,247,250,.88) 56%,rgba(255,255,255,.8));
+  --theme-hero-image-overlay: linear-gradient(90deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.78) 42%,rgba(255,255,255,.18) 78%,rgba(255,255,255,.08) 100%);
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; min-height: 100vh; }
@@ -509,7 +509,13 @@ button { border: 0; }
 .marketing-nav.home-nav .nav-links a { color: var(--theme-text); }
 .marketing-nav .nav-links a.selected,.marketing-nav .nav-links a:hover { color: var(--theme-accent-text); }
 .marketing-nav.home-nav .nav-links a.selected,.marketing-nav.home-nav .nav-links a:hover { color: var(--theme-accent-text); }
-.marketing-nav .nav-actions { justify-self: end; gap: 10px; }
+.marketing-nav .nav-actions { justify-self: end; align-items: center; gap: 8px; }
+.marketing-nav .nav-actions > .text-button,
+.marketing-nav .nav-actions > .primary-button,
+.marketing-nav .nav-actions > .language-switcher,
+.marketing-nav .nav-actions > .theme-toggle,
+.marketing-nav .nav-actions .language,
+.marketing-nav .nav-actions .theme-toggle { flex-shrink: 0; white-space: nowrap; }
 .marketing-nav .text-button { color: var(--theme-text); font-size: 10px; font-weight: 850; }
 .marketing-nav.home-nav .text-button { color: var(--theme-text); }
 .marketing-nav .primary-button { height: 37px; border-radius: 4px; background: #1d4ed8; font-size: 11px; }
@@ -807,9 +813,14 @@ button { border: 0; }
 .marketing-site :focus-visible { outline: 3px solid rgba(66,143,207,.55); outline-offset: 3px; }
 
 @media (max-width: 900px) {
-  .marketing-nav { grid-template-columns: auto 1fr auto; gap: 16px; }
-  .marketing-nav .nav-links { gap: 20px; }
-  .marketing-nav .nav-links a,.marketing-nav.home-nav .nav-links a { font-size: 12px; }
+  .marketing-nav { grid-template-columns: auto 1fr auto; gap: 10px; padding-inline: 20px; }
+  .marketing-nav .nav-links { gap: 12px; }
+  .marketing-nav .nav-links a,.marketing-nav.home-nav .nav-links a { font-size: 11px; }
+  .marketing-nav .nav-actions { gap: 4px; }
+  .marketing-nav .text-button { font-size: 10px; }
+  .marketing-nav .primary-button { padding-inline: 9px; font-size: 10px; }
+  .marketing-nav .language { min-width: 62px; padding-inline: 6px; }
+  .marketing-nav .theme-toggle { gap: 5px; padding-inline: 7px; font-size: 10px; }
 }
 @media (max-width: 760px) {
   .marketing-nav { height: 70px; display: flex; justify-content: space-between; padding-inline: 15px; }
