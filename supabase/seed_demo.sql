@@ -1,14 +1,4 @@
--- =====================================================================
--- seed_demo_lengkap.sql : data demo esikatERP (versi lengkap)
--- Jalankan di Supabase SQL Editor dengan role: postgres
--- Pakai file ini MENGGANTIKAN seed_0004.sql (jangan dijalankan dua-duanya).
--- Aman dijalankan ulang (on conflict do nothing). Semua data hanya DEMO.
--- Akun login hanya ada untuk PT Nusantara Tekstil (May Lin) dan
--- PT Sinar Elektronik (Budi). Bintang Packaging dan Garmen Jaya hanya
--- terlihat dari sisi admin sampai akun customer-nya dibuat.
--- =====================================================================
 
--- 1. PERUSAHAAN (2 lama + 2 baru)
 insert into public.companies (id, code, name)
 values
   ('00000000-0000-4000-8000-000000000001', 'nusantara-tekstil', 'PT Nusantara Tekstil'),
@@ -19,7 +9,6 @@ on conflict (code) do update
 set name = excluded.name,
     is_active = true;
 
--- 2. PROYEK (5 proyek, status bervariasi, 1 proyek sudah lewat target)
 insert into public.projects (
   id, company_id, name, description, status, current_phase, progress_percent,
   start_date, target_date, project_manager_id
@@ -87,34 +76,32 @@ values
   )
 on conflict (id) do nothing;
 
--- 3. TAHAPAN PROYEK
 insert into public.project_phases (project_id, name, sort_order, status, due_date, completed_at)
 values
-  -- Nusantara: KABER
   ('10000000-0000-4000-8000-000000000001', 'Discovery',   1, 'completed',   '2026-08-15', '2026-08-14 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000001', 'Design',      2, 'completed',   '2026-09-15', '2026-09-14 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000001', 'Development', 3, 'completed',   '2026-11-15', '2026-11-14 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000001', 'UAT',         4, 'in_progress', '2026-12-11', null),
   ('10000000-0000-4000-8000-000000000001', 'Go Live',     5, 'pending',     '2026-12-18', null),
-  -- Sinar: Integrasi Existing ERP
+
   ('10000000-0000-4000-8000-000000000002', 'Discovery',   1, 'completed',   '2026-09-10', '2026-09-09 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000002', 'Design',      2, 'completed',   '2026-10-10', '2026-10-09 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000002', 'Development', 3, 'in_progress', '2026-12-15', null),
   ('10000000-0000-4000-8000-000000000002', 'UAT',         4, 'pending',     '2026-12-22', null),
   ('10000000-0000-4000-8000-000000000002', 'Go Live',     5, 'pending',     '2026-12-29', null),
-  -- Bintang: SEZ / H2H INSW (lewat target)
+
   ('10000000-0000-4000-8000-000000000003', 'Discovery',   1, 'completed',   '2026-08-01', '2026-07-31 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000003', 'Design',      2, 'completed',   '2026-09-01', '2026-08-30 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000003', 'Development', 3, 'completed',   '2026-11-01', '2026-10-30 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000003', 'UAT',         4, 'in_progress', '2026-12-05', null),
   ('10000000-0000-4000-8000-000000000003', 'Go Live',     5, 'pending',     '2026-12-11', null),
-  -- Nusantara: Customs Reporting (selesai)
+
   ('10000000-0000-4000-8000-000000000004', 'Discovery',   1, 'completed',   '2026-02-20', '2026-02-18 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000004', 'Design',      2, 'completed',   '2026-03-31', '2026-03-28 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000004', 'Development', 3, 'completed',   '2026-06-15', '2026-06-12 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000004', 'UAT',         4, 'completed',   '2026-07-15', '2026-07-14 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000004', 'Go Live',     5, 'completed',   '2026-07-31', '2026-07-30 10:00:00+07'),
-  -- Garmen Jaya: Gudang Berikat (baru mulai)
+
   ('10000000-0000-4000-8000-000000000005', 'Discovery',   1, 'completed',   '2026-11-20', '2026-11-19 10:00:00+07'),
   ('10000000-0000-4000-8000-000000000005', 'Design',      2, 'in_progress', '2027-01-15', null),
   ('10000000-0000-4000-8000-000000000005', 'Development', 3, 'pending',     '2027-02-28', null),
@@ -122,7 +109,7 @@ values
   ('10000000-0000-4000-8000-000000000005', 'Go Live',     5, 'pending',     '2027-03-31', null)
 on conflict (project_id, sort_order) do nothing;
 
--- 4. APPROVAL (2 menunggu keputusan, 1 sudah disetujui)
+
 insert into public.approvals (id, project_id, title, description, status, requested_at, decided_at)
 values
   ('30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
@@ -136,7 +123,7 @@ values
    'approved', '2026-07-20 09:00:00+07', '2026-07-22 14:00:00+07')
 on conflict (id) do nothing;
 
--- 5. LAYANAN AKTIF
+
 insert into public.services (id, company_id, package_name, status, active_until)
 values
   ('40000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'esikatERP Kawasan Berikat',    'active', '2027-12-31'),
@@ -147,7 +134,7 @@ values
   ('40000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000004', 'esikatERP Gudang Berikat',     'active', '2027-09-30')
 on conflict (id) do nothing;
 
--- 6. KONTRAK
+
 insert into public.contracts (id, company_id, number, title, start_date, end_date, status)
 values
   ('50000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'CTR-2026-001', 'Implementasi esikatERP KABER',   '2026-08-01', '2027-12-31', 'active'),
@@ -156,7 +143,7 @@ values
   ('50000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000004', 'CTR-2026-004', 'Implementasi Gudang Berikat',    '2026-11-01', '2027-09-30', 'active')
 on conflict (id) do nothing;
 
--- 7. QUOTATION (semua status terisi: draft, sent, accepted, rejected, expired)
+
 insert into public.quotations (id, company_id, number, title, total, status, valid_until)
 values
   ('60000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', 'PR-2026-088', 'Implementasi KABER',                    284000000, 'sent',     '2026-12-31'),
@@ -167,7 +154,7 @@ values
   ('60000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000003', 'PR-2026-086', 'Training & Onboarding Pengguna',        35000000, 'expired',  '2026-11-30')
 on conflict (id) do nothing;
 
--- 8. INVOICE (3 lunas, 4 belum dibayar)
+
 insert into public.invoices (id, company_id, number, issue_date, due_date, total, status)
 values
   ('70000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'INV-2026-0184', '2026-11-14', '2026-12-14', 187500000, 'unpaid'),
@@ -179,7 +166,7 @@ values
   ('70000000-0000-4000-8000-000000000007', '00000000-0000-4000-8000-000000000001', 'INV-2026-0120', '2026-06-10', '2026-07-10',  85000000, 'paid')
 on conflict (id) do nothing;
 
--- 9. RINCIAN INVOICE (subtotal = qty x unit_price, total invoice = jumlah subtotal)
+
 insert into public.invoice_items (id, invoice_id, description, qty, unit_price, subtotal)
 values
   ('80000000-0000-4000-8000-000000000001', '70000000-0000-4000-8000-000000000001', 'Implementasi esikatERP KABER',                   1, 187500000, 187500000),
@@ -192,7 +179,7 @@ values
   ('80000000-0000-4000-8000-000000000008', '70000000-0000-4000-8000-000000000007', 'Modul Customs Reporting CEISA 4.0',              1,  85000000,  85000000)
 on conflict (id) do nothing;
 
--- 10. CEK HASIL (angka yang diharapkan: 4, 5, 25, 3, 6, 4, 6, 7, 8)
+
 select 'companies' as tabel, count(*) as jumlah from public.companies
 union all select 'projects',      count(*) from public.projects
 union all select 'project_phases', count(*) from public.project_phases

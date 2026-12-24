@@ -23,11 +23,13 @@ if (missing.length) {
 }
 
 const optionalSeedDefinitions = [
+  { prefix: 'SEED_THIRD_CUSTOMER', role: 'customer', companyCode: 'bintang-packaging' },
+  { prefix: 'SEED_FOURTH_CUSTOMER', role: 'customer', companyCode: 'garmen-jaya' },
   { prefix: 'SEED_SUPPORT', role: 'technical_support' },
   { prefix: 'SEED_FINANCE', role: 'finance' },
   { prefix: 'SEED_PM', role: 'project_manager' },
 ]
-const optionalSeedAccounts = optionalSeedDefinitions.flatMap(({ prefix, role }) => {
+const optionalSeedAccounts = optionalSeedDefinitions.flatMap(({ prefix, role, companyCode }) => {
   const keys = [`${prefix}_EMAIL`, `${prefix}_PASSWORD`, `${prefix}_NAME`]
   const values = keys.map(key => process.env[key] || '')
   if (values.every(value => !value.trim())) return []
@@ -41,6 +43,7 @@ const optionalSeedAccounts = optionalSeedDefinitions.flatMap(({ prefix, role }) 
     password: process.env[`${prefix}_PASSWORD`],
     name: process.env[`${prefix}_NAME`].trim(),
     role,
+    companyCode,
     companyId: null,
   }]
 })
@@ -109,7 +112,14 @@ async function findOrCreateUser(email, password) {
     page += 1
   }
 
-  if (existingUser) return existingUser
+  if (existingUser) {
+    const { data, error } = await supabase.auth.admin.updateUserById(existingUser.id, {
+      password,
+      email_confirm: true,
+    })
+    if (error) throw error
+    return data.user
+  }
 
   const { data, error } = await supabase.auth.admin.createUser({
     email: normalizedEmail,
@@ -121,15 +131,23 @@ async function findOrCreateUser(email, password) {
 }
 
 async function main() {
+  const requiredCompanyCodes = ['nusantara-tekstil', 'sinar-elektronik']
+  const optionalCompanyCodes = optionalSeedAccounts
+    .map(account => account.companyCode)
+    .filter(Boolean)
+  const companyCodes = [...new Set([...requiredCompanyCodes, ...optionalCompanyCodes])]
   const { data: companies, error: companiesError } = await supabase
     .from('companies')
     .select('id, code')
-    .in('code', ['nusantara-tekstil', 'sinar-elektronik'])
+    .in('code', companyCodes)
   if (companiesError) throw companiesError
 
   const companyIds = new Map(companies.map(company => [company.code, company.id]))
-  for (const code of ['nusantara-tekstil', 'sinar-elektronik']) {
-    if (!companyIds.has(code)) throw new Error(`Company "${code}" is missing. Run supabase/seed.sql first.`)
+  for (const code of companyCodes) {
+    if (!companyIds.has(code)) {
+      const seedFile = optionalCompanyCodes.includes(code) ? 'seed_demo.sql' : 'seed.sql'
+      throw new Error(`Company "${code}" is missing. Run supabase/${seedFile} first.`)
+    }
   }
 
   const accounts = [
@@ -137,7 +155,10 @@ async function main() {
     { email: process.env.SEED_SECOND_CUSTOMER_EMAIL, password: process.env.SEED_SECOND_CUSTOMER_PASSWORD, name: process.env.SEED_SECOND_CUSTOMER_NAME, role: 'customer', companyId: companyIds.get('sinar-elektronik') },
     { email: process.env.SEED_ADMIN_EMAIL, password: process.env.SEED_ADMIN_PASSWORD, name: process.env.SEED_ADMIN_NAME, role: 'admin', companyId: null },
     { email: process.env.SEED_SUPER_ADMIN_EMAIL, password: process.env.SEED_SUPER_ADMIN_PASSWORD, name: process.env.SEED_SUPER_ADMIN_NAME, role: 'super_admin', companyId: null },
-    ...optionalSeedAccounts,
+    ...optionalSeedAccounts.map(account => ({
+      ...account,
+      companyId: account.companyCode ? companyIds.get(account.companyCode) : null,
+    })),
   ]
 
   for (const account of accounts) {
