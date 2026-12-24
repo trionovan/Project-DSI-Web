@@ -175,7 +175,7 @@ function PublicWebsite({ path, navigate, openRequest }) {
           <section className="marketing-hero home-hero">
             <div className="hero-orbs" aria-hidden="true"><i /><i /><i /></div>
             <div className="marketing-hero-copy"><span className="marketing-kicker">{t('IT inventory & ERP for Indonesian manufacturers')}</span><h1>{t('One system.')}<br /><em>{t('Ready for what’s next.')}</em></h1><p>{t('IT Inventory and ERP for Indonesian manufacturers building efficient, compliant, audit-ready operations.')}</p><div className="marketing-hero-actions"><button className="primary-button large" onClick={openRequest}>{t('Book a Consultation')} <ArrowRight size={17} /></button><a href="/product" onClick={event => go(event, '/product')} className="hero-outline-button">{t('Explore products')} <ArrowRight size={16} /></a></div></div>
-            <div className="hero-trust"><span>{t('Operational solution')}</span><i /><span>{t('Customs compliance')}</span><i /><span>{t('Audit readiness')}</span></div><a className="hero-scroll" href="#intro">{t('Scroll to discover')} <span>↓</span></a>
+            <div className="hero-trust"><span>{t('Operational solution')}</span><i /><span>{t('Customs compliance')}</span><i /><span>{t('Audit readiness')}</span></div>
           </section>
           <section className="home-intro marketing-container" id="intro">
             <div className="home-dashboard-visual" aria-label={t('Illustrative HTML preview of the esikatERP dashboard')}>
