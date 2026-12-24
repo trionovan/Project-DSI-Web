@@ -789,10 +789,15 @@ button { border: 0; }
 .news-preview .section-heading h2 { color: var(--theme-accent-text); font: 650 30px/1.2 "Segoe UI",Arial,sans-serif; letter-spacing: -.4px; }
 .text-arrow { color: var(--theme-accent-text); font-size: 12px; font-weight: 650; }
 .public-footer { padding: 45px 0 24px; background: #173652; }
+.public-footer p,
+.public-footer nav button,
+.public-footer small,
+.public-footer .brand-inverse small { color: rgba(255,255,255,.82); }
+.public-footer small { border-top-color: rgba(255,255,255,.24); }
 .public-footer p { max-width: 320px; font-size: 11px; line-height: 1.7; }
 .public-footer nav { gap: 20px; }
 .public-footer nav button { font-size: 10px; font-weight: 600; text-transform: none; }
-.public-footer nav button:hover { color: var(--theme-accent-text); }
+.public-footer nav button:hover { color: #8bdcf3; }
 .article-page { padding-top: 112px; padding-bottom: 85px; }
 .article-page>.inline-link { margin-bottom: 18px; }
 .article-cover { height: 340px; border-radius: 14px; }
